@@ -110,28 +110,74 @@
       K.x = K.y = K.vx = K.vy = 0;
     }
   };
-  const MPMAX = 6;
+  const MPMAX = 9, MPMELT = .08;
+  const MW = {
+    소방도끼: 1,
+    야구방망이: .8,
+    하키스틱: .65,
+    캠핑도끼: .5,
+    장도리: .45,
+    몽키렌치: .45,
+    스패너: .35,
+    군용칼: .2,
+    식칼: .15,
+    스크류드라이버: .12,
+    맨주먹: .1
+  }, MWC = {
+    two: .75,
+    one: .4,
+    knife: .18,
+    stab: .13
+  }, FISTK = {
+    w: 0,
+    s: .066,
+    f: .033,
+    b: .121
+  };
+  V.meleeWeight = def => {
+    if (!def) return .1;
+    if (MW[def.name] != null) return MW[def.name];
+    const c = SX.melee && SX.melee.cls ? SX.melee.cls(def) : null;
+    return c && MWC[c] != null ? MWC[c] : .1;
+  };
   V.mp = {
     on: 0,
     t: 0,
     ux: 1,
     uy: 0,
-    a: 0,
-    D: .45,
-    f: 7,
-    n: 1,
+    a0: 0,
+    a1: 0,
+    ti: -1,
+    tr: .05,
+    w: .07,
+    s: .06,
+    f: .06,
+    b: .2,
+    ant: .2,
     rx: 0,
-    ry: 0
+    ry: 0,
+    rt: 0
   };
+  const mss = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u), meo = u => u <= 0 ? 0 : u >= 1 ? 1 : 1 - (1 - u) * (1 - u);
   const mpRaw = (M, t) => {
-    const u = t / M.D;
-    return u >= 1 ? 0 : Math.pow(1 - u, 1.5) * Math.sin(2 * Math.PI * M.f * t);
+    if (t < M.w) return -M.ant * mss(t / M.w);
+    t -= M.w;
+    if (t < M.s) return -M.ant + (1 + M.ant) * meo(t / M.s);
+    t -= M.s;
+    if (t < M.f) return 1 - .15 * mss(t / M.f);
+    t -= M.f;
+    return t < M.b ? .85 * (1 - mss(t / M.b)) : 0;
+  };
+  const mpAmp = M => M.ti < 0 ? M.a0 : M.a0 + (M.a1 - M.a0) * Math.min(1, (M.t - M.ti) / M.tr);
+  const mpTip = (ME, k, e, aim, sg) => {
+    const q = ME.at(k, e), th = aim + sg * q.a, vx = Math.cos(th), vy = Math.sin(th) - q.h, L = Math.hypot(vx, vy) || 1, fx = Math.cos(aim), fy = Math.sin(aim), sw = Math.abs(fy) * (q.sd || 0);
+    return [ fx * q.fw + sg * fy * sw + 10 * vx / L, fy * q.fw - q.up - sg * fx * sw + 10 * vy / L ];
   };
   V.mpOff = () => {
-    const M = V.mp;
-    let x = M.rx, y = M.ry;
+    const M = V.mp, r = M.rx || M.ry ? 1 - mss(M.rt / MPMELT) : 0;
+    let x = M.rx * r, y = M.ry * r;
     if (M.on) {
-      const s = M.a * mpRaw(M, M.t) / M.n;
+      const s = mpAmp(M) * mpRaw(M, M.t);
       x += M.ux * s;
       y += M.uy * s;
     }
@@ -142,45 +188,67 @@
     }
     return [ x, y ];
   };
-  V.meleePunch = (ang, mag, D, f) => {
-    const o = SX.opts.shake == null ? 1 : SX.opts.shake, a = Math.min(MPMAX, mag || 0) * o;
-    if (!(a > 0) || !isFinite(ang) || !(D > 0) || !(f > 0)) return;
-    const M = V.mp, c = V.mpOff();
+  V.meleeSwing = (ang, k, def, sg) => {
+    const o = SX.opts.shake == null ? 1 : SX.opts.shake, mw = V.meleeWeight(def), a1 = Math.min(MPMAX, 1.4 + 6.6 * mw) * o;
+    if (!(a1 > 0) || !isFinite(ang)) return;
+    const M = V.mp, c = V.mpOff(), ME = SX.melee, K = k && k.W ? k : FISTK;
     M.rx = c[0];
     M.ry = c[1];
+    M.rt = 0;
+    sg = sg < 0 ? -1 : 1;
+    let ux = Math.cos(ang), uy = Math.sin(ang);
+    if (K !== FISTK && ME && ME.at) {
+      const h = k.hitT != null ? k.hitT : k.w + k.s * .6, p0 = mpTip(ME, k, Math.max(0, h - .012), ang, sg), p1 = mpTip(ME, k, h + .012, ang, sg), dx = p1[0] - p0[0], dy = p1[1] - p0[1], d = Math.hypot(dx, dy);
+      if (d > 1e-6) {
+        ux = dx / d;
+        uy = dy / d;
+      }
+    }
     M.on = 1;
     M.t = 0;
-    M.ux = Math.cos(ang);
-    M.uy = Math.sin(ang);
-    M.a = a;
-    M.D = D;
-    M.f = f;
-    M.n = 1;
-    let n = 0;
-    for (let i = 1; i <= 48; i++) n = Math.max(n, mpRaw(M, i / (96 * f)));
-    M.n = n > 0 ? n : 1;
+    M.ti = -1;
+    M.ux = ux;
+    M.uy = uy;
+    M.a1 = a1;
+    M.a0 = a1 * .6;
+    M.w = K.w;
+    M.s = K.s;
+    M.f = K.f;
+    M.b = K.b + .03 + .55 * Math.pow(mw, 1.5);
+    M.ant = K.w > 0 ? .15 + .2 * mw : 0;
+  };
+  V.meleeImpact = hit => {
+    const M = V.mp;
+    if (M.on && hit && M.ti < 0) {
+      M.ti = M.t;
+      M.tr = Math.min(.05, Math.max(.02, M.w + M.s - M.t + .01));
+    }
   };
   V.meleePunchReset = () => {
     const M = V.mp;
     M.on = 0;
     M.t = 0;
+    M.ti = -1;
     M.rx = M.ry = 0;
+    M.rt = 0;
   };
   V.mpStep = dt => {
     const M = V.mp;
     if (!(dt > 0)) return;
     if (M.on) {
       M.t += dt;
-      if (M.t >= M.D) {
+      if (M.t >= M.w + M.s + M.f + M.b) {
         M.on = 0;
         M.t = 0;
+        M.ti = -1;
       }
     }
     if (M.rx || M.ry) {
-      const e = Math.exp(-60 * dt);
-      M.rx *= e;
-      M.ry *= e;
-      if (Math.abs(M.rx) < .001 && Math.abs(M.ry) < .001) M.rx = M.ry = 0;
+      M.rt += dt;
+      if (M.rt >= MPMELT) {
+        M.rx = M.ry = 0;
+        M.rt = 0;
+      }
     }
   };
   V.kickFold = dt => {

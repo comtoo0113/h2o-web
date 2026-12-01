@@ -1587,6 +1587,7 @@
     const MK = m !== FIST && SX.melee ? SX.melee.start(p, m, p.aim, "me") : null;
     p.cool = m.cool || .6;
     p.slotBefore = p.slot;
+    if (MK && p === A.player && SX.view && SX.view.meleeSwing) SX.view.meleeSwing(p.aim, MK, m, p.swingSg);
     if (MK) {
       p.mHit = {
         t: MK.hitT,
@@ -1608,6 +1609,7 @@
     SX.audio.play("melee", {
       vol: .7
     });
+    if (p === A.player && SX.view && SX.view.meleeSwing) SX.view.meleeSwing(p.aim, null, null, 1);
     A.meleeHit(F, p, m, null);
     A.noise(F, p.x, p.y, 4, true);
   };
@@ -1675,10 +1677,7 @@
       A.hitTarget(F, pr, cx, cy - .45, m.dmg * (.85 + Math.random() * .3) * (crit ? 2.2 : 1), crit, null, "melee", null, true);
       tHit = true;
     }
-    if (p === A.player && SX.view && SX.view.meleePunch) {
-      const h2 = hit || tHit, hv = !!(k && k.kind === "heavy");
-      SX.view.meleePunch(p.aim, k ? hv ? h2 ? 5 : 2.6 : h2 ? 4 : 2 : h2 ? 3.5 : 1.6, k ? hv ? .8 : .45 : .38, k ? hv ? 5 : 7 : 8);
-    }
+    if (p === A.player && SX.view && SX.view.meleeImpact) SX.view.meleeImpact(hit || tHit);
     return hit || tHit;
   };
   const KICK_BASE = {

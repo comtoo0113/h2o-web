@@ -34,7 +34,22 @@
     const ws = C.ws;
     if (ws && ws.readyState === 1) ws.send(JSON.stringify(o));
   };
+  let stL = null;
+  function stFresh(d) {
+    if (!d || !stL || !C.raid || C.raid.offline || !A.player) return;
+    const p = A.player;
+    if (p.floor === stL.f && Math.hypot(p.x - stL.x, p.y - stL.y) <= 1.5) return;
+    try {
+      const s = stOf(p);
+      stL = s;
+      wsSend({
+        t: "mrelay",
+        d: s
+      });
+    } catch (e) {}
+  }
   function msend(d, to) {
+    if (d && d.k === "st") stL = d; else stFresh(d);
     wsSend(to != null ? {
       t: "mrelay",
       to,
@@ -595,6 +610,9 @@
   C.inCoop = () => !!R_();
   C.runEnemies = () => !R_() || C.raid.auth === C.raid.me;
   C.isAuth = C.runEnemies;
+  SX.authority = {
+    mine: () => C.runEnemies()
+  };
   const floorOf = f => Rd().level ? Rd().level.floors[f] : null;
   function newRaid(mi, offline) {
     const R = {
@@ -741,8 +759,9 @@
   function dynOf(e) {
     return [ e.nid, r2(e.x), r2(e.y), r2(e.face || 0), Math.round(e.hp * 10) / 10, e.alive ? 1 : 0, e.ai, e.lureX, e.lureY, r2(e.lureT || 0), e.seenX, e.seenY, r2(e.susT || 0) ];
   }
-  function onAuth(d) {
+  function onAuth(from, d) {
     const R = C.raid;
+    if (d.to == null || typeof d.to !== typeof R.me || d.to === from) return;
     R.auth = d.to;
     if (d.to !== R.me) {
       dirty();
@@ -1013,6 +1032,9 @@
   }
   function onSt(from, d) {
     const R = C.raid;
+    if (!(fin(d.x, 1e5) && fin(d.y, 1e5) && Number.isInteger(d.f) && d.f >= 0 && d.f < 999)) return;
+    if (!fin(d.a, 1e4)) d.a = 0;
+    if (d.ally != null && !(typeof d.ally === "object" && fin(d.ally.x, 1e5) && fin(d.ally.y, 1e5) && Number.isInteger(d.ally.f))) d.ally = null; else if (d.ally && !fin(d.ally.a, 1e4)) d.ally.a = 0;
     R.members.add(from);
     let g = C.ghosts.get(from);
     if (!g) {
@@ -1374,7 +1396,7 @@
     const out = [];
     for (const e of A.enemies) {
       if (!e.alive || !occ.has(e.floor) || e.nid == null) continue;
-      const fl = (e.ai === "chase" ? 1 : 0) | (e.swing > 0 ? 2 : 0) | (e.muzzleT > 0 ? 4 : 0) | (e.flinch > 0 ? 8 : 0) | (e.sprinting ? 16 : 0) | (e.laser ? 32 : 0) | (e.stunT > 0 ? 64 : 0) | (e.gasT > 0 ? 128 : 0);
+      const fl = (e.ai === "chase" ? 1 : 0) | (e.swing > 0 ? 2 : 0) | (e.muzzleT > 0 ? 4 : 0) | (e.flinch > 0 ? 8 : 0) | (e.sprinting ? 16 : 0) | (e.laser ? 32 : 0) | (e.stunT > 0 ? 64 : 0) | (e.gasT > 0 ? 128 : 0) | (e.dry ? 256 : 0) | (Math.max(0, A.PST ? A.PST.indexOf(e.ai) : 0) & 7) << 9;
       const face = Math.round(((e.face || 0) % 6.2832 + 6.2832) % 6.2832 * 100);
       const row = [ e.nid, Math.round(e.x * 100), Math.round(e.y * 100), face, fl, Math.round((e.walkT || 0) * 10) % 400 ];
       row.push(Math.max(0, Math.round(e.hp)));
@@ -1403,13 +1425,20 @@
       e.face = a[3] / 100;
       e.dir = A.dirOf(e.face);
       const fl = a[4];
-      e.ai = fl & 1 ? "chase" : e.ai === "chase" ? "search" : e.ai;
+      {
+        const sc = fl >> 9 & 7, PST = A.PST || [];
+        e.ai = fl & 1 ? "chase" : sc && PST[sc] ? PST[sc] : e.ai === "chase" || PST.indexOf(e.ai) > 0 ? "search" : e.ai;
+      }
       if (fl & 2) {
         if (e.type === "scav" && e.melee && SX.melee) {
           if (!e._swN) SX.melee.start(e, e.melee, e.face, "enemy");
         } else e.swing = Math.max(e.swing, .25);
       }
       e._swN = !!(fl & 2);
+      if (fl & 256) {
+        e.dry = true;
+        e.melee2 = true;
+      }
       if (fl & 4) e.muzzleT = Math.max(e.muzzleT, .06);
       if (fl & 8) e.flinch = Math.max(e.flinch, .12);
       e.sprinting = !!(fl & 16);
@@ -1466,8 +1495,8 @@
       }
     }
   }
-  const AT = v => v === "ap" || v === "hp" ? v : undefined;
-  C.remoteHit = function(e, dmg, ang, crit, by, at, tk, hc, fx) {
+  const AT = v => typeof v === "string" && v && SX.AMMO_TYPES && Object.prototype.hasOwnProperty.call(SX.AMMO_TYPES, v) ? v : undefined;
+  C.remoteHit = function(e, dmg, ang, crit, by, at, tk, hc, fx, cal) {
     const R = R_();
     if (!R || R.auth === R.me || e.nid == null) return false;
     msend({
@@ -1484,7 +1513,8 @@
       hr: hc ? r2(hc.r) : undefined,
       hq: hc ? hc.q | 0 : undefined,
       ht: hc ? Math.round(hc.t * 1e3) / 1e3 : undefined,
-      hw: hc && hc.w ? String(hc.w).slice(0, 24) : undefined
+      hw: hc && hc.w ? String(hc.w).slice(0, 24) : undefined,
+      cl: cal ? String(cal).slice(0, 10) : undefined
     }, R.auth);
     const F = floorOf(e.floor);
     if (F) {
@@ -1575,14 +1605,16 @@
     const F = floorOf(e.floor);
     if (!F) return;
     if (d.hk && g && !d.al && !hitOk(from, g, e, F, d)) return;
-    let dmg = d.d;
+    let dmg = Math.max(0, Math.min(1e5, num(d.d, 0)));
     if (d.tk && !(g && g.floor === e.floor && A.stealthOk && A.stealthOk(e, g.x, g.y))) dmg = Math.min(+dmg || 0, 60);
-    A.damageEnemy(F, e, dmg, d.a, by, !!d.c, AT(d.t), d.hk ? {
+    const wd = d.hk === "g" && typeof d.hw === "string" ? SX.items.def(d.hw) : null;
+    const cl = d.hk === "m" ? "melee" : wd && wd.caliber ? wd.caliber : typeof d.cl === "string" && A.PEN[d.cl] != null ? d.cl : undefined;
+    A.damageEnemy(F, e, dmg, num(d.a, 0), by, !!d.c, AT(d.t), d.hk ? {
       k: d.hk === "m" ? "m" : "g",
       w: typeof d.hw === "string" ? d.hw : null,
       q: d.hq | 0,
       src: from
-    } : null);
+    } : null, cl);
   }
   C.hfxOut = function(e, ang, crit, P, src) {
     const R = R_();
@@ -1705,6 +1737,12 @@
     return nm + (d.c === "melee" ? " 에게 맞았습니다" : " 의 총에 맞았습니다");
   };
   function onHurt(d) {
+    const dd0 = +d.d;
+    if (!(dd0 >= 0 && dd0 < Infinity)) return;
+    d = Object.assign({}, d, {
+      d: Math.min(1e5, dd0),
+      src: typeof d.src === "string" ? d.src.slice(0, 120) : undefined
+    });
     if (dodged(d)) return;
     if (d.by != null) lastHitBy = {
       gid: d.by,
@@ -1730,13 +1768,16 @@
     } : null;
   }
   function onHurtAlly(d) {
+    const dd = +d.d;
+    if (!(dd >= 0 && dd < Infinity)) return;
     const al = A.allies.find(a => a.alive);
     const F = al && floorOf(al.floor);
-    if (al && F) A.hurtAlly(F, al, d.d, d.a);
+    if (al && F) A.hurtAlly(F, al, Math.min(1e5, dd), num(d.a, 0));
   }
-  C.shot = function(F, x, y, angs, g, range) {
+  C.shot = function(F, x, y, angs, g, range, o) {
     const R = R_();
     if (!R) return;
+    const nm = o && o.nm > 0 && o.nm < 1 ? o.nm : 1;
     msend({
       k: "shot",
       s: R.seed,
@@ -1748,21 +1789,28 @@
       q: g.quiet ? 1 : 0,
       r: range,
       v: A.gunVel(g),
-      n: r2((g.quiet ? 7 : 30) * (g.fxNoise || 1)),
-      z: g.fxFuzz || undefined
+      n: r2((g.quiet ? 7 : 30) * (g.fxNoise || 1) * nm),
+      z: g.fxFuzz || undefined,
+      sb: nm < 1 ? 1 : undefined,
+      tr: o && o.tr ? 1 : undefined,
+      tc: o && o.tc ? o.tc : undefined
     });
   };
   function onShot(from, d) {
     const F = floorOf(d.f);
     if (!F) return;
     const g = C.ghosts.get(from);
-    for (const a of d.a || []) A.shootVis(F, g || {
+    const tc = d.tc === 1 || d.tc === 2 ? d.tc : 0;
+    if (!fin(d.x, 1e5) || !fin(d.y, 1e5)) return;
+    const rg = fin(d.r, 1e9) && d.r > 0 ? Math.min(400, d.r) : 44, vl = fin(d.v, 1e9) && d.v > 0 ? Math.max(1, Math.min(600, d.v)) : undefined;
+    for (const a of Array.isArray(d.a) ? d.a.slice(0, 32) : []) if (fin(a, 1e4)) A.shootVis(F, g || {
       kind: "peer"
-    }, d.x, d.y, a, d.r || 44, d.v);
+    }, d.x, d.y, a, rg, vl, tc);
+    if (tc === 2 && SX.chem && SX.chem.allow && C.near(from, d.f, d.x, d.y, 15, true)) SX.chem.allow(from, d.f, d.x, d.y, 30);
     if (A.player && A.player.floor === d.f) SX.audio.play(A.gunSound(d.cls, !!d.q), {
       x: d.x,
       y: d.y,
-      range: 50,
+      range: d.sb ? 25 : 50,
       vol: d.q ? .6 : .9,
       verb: !!F.inside[F.i(Math.floor(d.x), Math.floor(d.y))]
     });
@@ -1771,10 +1819,15 @@
       g.muzzleT = .05;
       g.kick = 1;
       g.shotAt = A.clock;
+      g.kickB = A.KICK_BIG && A.KICK_BIG[d.cls] ? 2 : 1;
     }
-    if (C.raid.auth === C.raid.me) A.noise(F, d.x, d.y, (d.n > 0 ? Math.min(40, +d.n) : d.q ? 7 : 30) * (SX.wx ? SX.wx.shotMul(F, d.x, d.y) : 1), false, d.z > 0 ? Math.min(12, +d.z) : 0, true);
+    if (C.raid.auth === C.raid.me) A.noise(F, d.x, d.y, (d.n > 0 ? Math.min(40, +d.n) : d.q ? 7 : 30) * (SX.wx ? SX.wx.shotMul(F, d.x, d.y) : 1), false, d.tr ? 0 : d.z > 0 ? Math.min(12, +d.z) : 0, true, d.q || d.sb || d.tr ? {
+      sup: d.q ? 1 : 0,
+      gun: d.sb ? 1 : 0,
+      tr: d.tr ? 1 : 0
+    } : undefined);
   }
-  C.enemyShot = function(F, e, x, y, a, range, sup) {
+  C.enemyShot = function(F, e, x, y, a, range, sup, o) {
     const R = R_();
     if (!R || R.auth !== R.me || e.nid == null) return;
     msend({
@@ -1787,16 +1840,18 @@
       a: Array.isArray(a) ? a.map(r2) : r2(a),
       v: A.gunVel(SX.items.def(e.gun)),
       r: range || undefined,
-      q: sup ? 1 : undefined
+      q: sup ? 1 : undefined,
+      nm: o && o.nm > 0 && o.nm < 1 ? r2(o.nm) : undefined,
+      tc: o && o.tc ? o.tc : undefined
     });
   };
   function onEShot(d) {
     const F = floorOf(d.f);
     if (!F) return;
-    const e = A.enemies[d.n], sup = !!d.q, rg = d.r > 0 ? Math.min(90, +d.r) : 30;
+    const e = A.enemies[d.n], sup = !!d.q, rg = d.r > 0 ? Math.min(90, +d.r) : 30, nm = d.nm > 0 && d.nm < 1 ? +d.nm : 1, tc = d.tc === 1 || d.tc === 2 ? d.tc : 0;
     for (const a of Array.isArray(d.a) ? d.a.slice(0, 12) : [ d.a ]) A.shootVis(F, e || {
       kind: "enemy"
-    }, d.x, d.y, +a || 0, rg, d.v);
+    }, d.x, d.y, +a || 0, rg, d.v, tc);
     if (e) {
       e.muzzleT = sup ? .03 : .06;
       e.kick = 1;
@@ -1805,7 +1860,7 @@
       x: d.x,
       y: d.y,
       f: F.idx,
-      range: sup ? 14 : 40,
+      range: (sup ? 14 : 40) * nm,
       vol: sup ? .7 : .8,
       verb: !!F.inside[F.i(Math.floor(d.x), Math.floor(d.y))]
     });
@@ -1830,27 +1885,34 @@
       rad: n.radius,
       sub: n.sub || null,
       dur: n.dur || 0,
+      sm: n.small ? 1 : undefined,
       fe: n.from && n.from.kind === "enemy" ? n.from.nid : null
     });
   };
   function onNade(from, d) {
     const g = C.ghosts.get(from), fe = d.fe != null ? A.enemies[d.fe] : null;
+    if (!fin(d.x, 1e5) || !fin(d.y, 1e5) || !Number.isInteger(d.f) || !floorOf(d.f)) return;
+    if (d.fe != null && from !== C.raid.auth) return;
+    if (d.fe == null && !C.near(from, d.f, d.x, d.y, d.sm ? 120 : 15, true)) return;
+    const cl = (v, lo, hi, df) => fin(v, 1e9) ? Math.max(lo, Math.min(hi, v)) : df;
     A.nades.push({
       floor: d.f,
       x: d.x,
       y: d.y,
-      z: d.z,
-      vx: d.vx,
-      vy: d.vy,
-      vz: d.vz,
-      fuse: d.fuse,
+      z: cl(d.z, 0, 5, 1),
+      vx: cl(d.vx, -40, 40, 0),
+      vy: cl(d.vy, -40, 40, 0),
+      vz: cl(d.vz, -20, 20, 0),
+      fuse: cl(d.fuse, 0, 10, 2.6),
       from: fe || g || null,
-      dmg: d.dmg,
-      radius: d.rad,
+      dmg: cl(d.dmg, 0, 300, 90),
+      radius: cl(d.rad, 0, 12, 3.2),
       remote: true,
       sub: d.sub === "flash" || d.sub === "gas" || d.sub === "smoke" || d.sub === "fire" ? d.sub : null,
-      dur: +d.dur || 0
+      dur: cl(+d.dur || 0, 0, 60, 0),
+      small: d.sm ? 1 : 0
     });
+    if (d.fe == null && d.sub === "fire" && SX.chem && SX.chem.allow) SX.chem.allow(from, d.f, d.x, d.y, 30);
     const tq = SX.tac && SX.tac.THROW_Q || .19;
     if (fe && fe.alive) {
       fe.throwT = tq;
@@ -1876,23 +1938,25 @@
   };
   function onBrick(from, d) {
     if (!floorOf(d.f)) return;
+    if (!fin(d.x, 1e5) || !fin(d.y, 1e5)) return;
+    const cb = (v, lo, hi, df) => Math.max(lo, Math.min(hi, num(v, df)));
     A.thrown.push({
       floor: d.f,
-      x: num(d.x, 0),
-      y: num(d.y, 0),
-      z: num(d.z, .9),
-      vx: num(d.vx, 0),
-      vy: num(d.vy, 0),
-      vz: num(d.vz, 0),
+      x: d.x,
+      y: d.y,
+      z: cb(d.z, 0, 5, .9),
+      vx: cb(d.vx, -40, 40, 0),
+      vy: cb(d.vy, -40, 40, 0),
+      vz: cb(d.vz, -20, 20, 0),
       t: 0,
-      spin: num(d.sp, 0),
+      spin: cb(d.sp, -100, 100, 0),
       ang: 0,
       remote: true
     });
     const g = C.ghosts.get(from);
     if (g) g.throwT = SX.tac && SX.tac.THROW_Q || .19;
   }
-  C.noise = function(F, x, y, r, quiet, fuzz) {
+  C.noise = function(F, x, y, r, quiet, fuzz, o) {
     const R = R_();
     if (!R || R.auth === R.me || C.applying || !F || !(r > 0)) return;
     msend({
@@ -1903,7 +1967,9 @@
       y: r2(y),
       r: r2(r),
       q: quiet ? 1 : 0,
-      z: fuzz || undefined
+      z: fuzz || undefined,
+      w: o && o.w || undefined,
+      u: o && o.sup ? 1 : undefined
     }, R.auth);
   };
   function onNoise(d) {
@@ -1911,7 +1977,11 @@
     if (R.auth !== R.me) return;
     const F = floorOf(d.f), r = Math.min(60, num(d.r, 0));
     if (!F || !(r > 0)) return;
-    A.noise(F, num(d.x, 0), num(d.y, 0), r, !!d.q, Math.min(12, Math.max(0, num(d.z, 0))), true);
+    const w = d.w === "rl" || d.w === "dry" || d.w === "heal" ? d.w : undefined;
+    A.noise(F, num(d.x, 0), num(d.y, 0), r, !!d.q, Math.min(12, Math.max(0, num(d.z, 0))), true, w || d.u ? {
+      w,
+      sup: d.u ? 1 : 0
+    } : undefined);
   }
   C.efx = function(e, snd, opt, text, col) {
     const R = R_();
@@ -2399,9 +2469,21 @@
       g: Rd().gd(pr.cont.grid)
     });
   };
-  function onNewCont(d) {
-    const meta = d.meta;
-    if (!meta || Rd().conts.has(meta.key)) return;
+  function onNewCont(from, d) {
+    const m0 = d.meta;
+    if (!m0 || typeof m0 !== "object") return;
+    const key = m0.key, f = m0.f, x = m0.x, y = m0.y, F = Number.isInteger(f) ? floorOf(f) : null;
+    if (typeof key !== "string" || key.length > 64 || key.indexOf("d" + from + "_") !== 0 || Rd().conts.has(key)) return;
+    if (!F || !Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= F.W || y >= F.H || !C.near(from, f, x + .5, y + .5, 15, true)) return;
+    const meta = {
+      key,
+      f,
+      kind: "loot",
+      type: "loose",
+      x,
+      y,
+      name: typeof m0.name === "string" ? m0.name.slice(0, 40) : ""
+    };
     Rd().worldApply({
       extras: [ meta ],
       conts: [ [ meta.key, d.g, 1, 0 ] ]
@@ -2442,6 +2524,7 @@
     const R = C.raid, g = C.ghosts.get(from);
     const F = floorOf(d.f);
     if (!F) return;
+    if (!fin(d.x, 1e5) || !fin(d.y, 1e5)) return;
     if (g) {
       g.alive = false;
       g.down = null;
@@ -2470,7 +2553,7 @@
         list: []
       };
       const tmp = I.grid(4, 4);
-      for (const it of (d.it || []).map(Rd().nr)) I.putGrow(tmp, it);
+      for (const it of (Array.isArray(d.it) ? d.it.slice(0, 600) : []).map(Rd().nr)) I.putGrow(tmp, it);
       grid.cols = tmp.cols;
       grid.rows = tmp.rows;
       grid.list = tmp.list.map(e => ({
@@ -2493,6 +2576,25 @@
   function onSync(from) {
     const R = C.raid;
     if (R.auth !== R.me) return;
+    const now = performance.now(), T = R.syncT || (R.syncT = new Map), t0 = T.get(from) || -1e9;
+    if (now - t0 < 1500) {
+      if (!T.has("q" + from)) {
+        T.set("q" + from, 1);
+        setTimeout(() => {
+          T.delete("q" + from);
+          if (C.raid === R && R.auth === R.me) {
+            T.set(from, performance.now());
+            msend({
+              k: "world",
+              s: R.seed,
+              w: Rd().worldDump()
+            }, from);
+          }
+        }, 1500 - (now - t0));
+      }
+      return;
+    }
+    T.set(from, now);
     msend({
       k: "world",
       s: R.seed,
@@ -2966,6 +3068,10 @@
   function onStk(from, d) {
     const R = C.raid, n = typeof d.n === "string" ? d.n.slice(0, 60) : "";
     if (!n) return;
+    {
+      const se = (Rd().story || []).find(q => q.item === n);
+      if (se && Array.isArray(se.spots) && !se.spots.some(q => C.near(from, q.f, q.x, q.y, 12))) return;
+    }
     const G0 = Rd().storyGone || (Rd().storyGone = Object.create(null)), first = G0[n];
     if (first == null) G0[n] = from; else if (first !== from && R.auth === R.me) {
       msend({
@@ -2990,9 +3096,33 @@
       id: d.id
     });
   }
+  const fin = (v, m) => typeof v === "number" && v > -m && v < m;
+  const AUTH_ONLY = {
+    kill: 1,
+    eshot: 1,
+    deny: 1,
+    tok: 1,
+    modno: 1,
+    cg: 1,
+    world: 1,
+    auth: 1,
+    knock: 1
+  };
+  C.near = function(gid, f, x, y, r, anyFloor, live) {
+    const g = C.ghosts.get(gid);
+    if (!g || !fin(x, 1e5) || !fin(y, 1e5)) return false;
+    if (live && g.alive === false) return false;
+    if (g.floor !== f) {
+      if (!anyFloor) return false;
+      r += 12;
+    }
+    const d1 = Math.hypot(g.x - x, g.y - y), d2 = Math.hypot((g.tx != null ? g.tx : g.x) - x, (g.ty != null ? g.ty : g.y) - y);
+    return Math.min(d1, d2) <= r;
+  };
   function onData(from, d) {
     const R = C.raid;
     if (!R || R.offline || d.s !== R.seed) return;
+    if (AUTH_ONLY[d.k] && from !== R.auth) return;
     switch (d.k) {
      case "hi":
       return onHi(from, d);
@@ -3030,6 +3160,9 @@
       return onKill(d);
 
      case "hurt":
+      if (d.by != null || from !== R.auth) d = Object.assign({}, d, {
+        by: from
+      });
       return onHurt(d);
 
      case "hurtAl":
@@ -3069,7 +3202,11 @@
       return onTrapPlace(from, d);
 
      case "heli":
-      return Rd().callHeli(true, d.t);
+      {
+        const H = Rd().heli;
+        if (H && H.pad && !C.near(from, H.f, H.pad.x + H.pad.w / 2, H.pad.y + H.pad.h / 2, 12)) return;
+        return Rd().callHeli(true, d.t);
+      }
 
      case "take":
       return onTake(from, d);
@@ -3093,7 +3230,7 @@
       return onModNo(d);
 
      case "nc":
-      return onNewCont(d);
+      return onNewCont(from, d);
 
      case "dead":
       return onDead(from, d);
@@ -3105,7 +3242,7 @@
       return onRevive(from);
 
      case "auth":
-      return onAuth(d);
+      return onAuth(from, d);
 
      case "sync":
       return onSync(from);

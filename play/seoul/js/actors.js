@@ -308,7 +308,7 @@
       m: 1
     };
     const d = fx.w ? I.def(fx.w) : null, c = d && KB_CLS[d.cls] != null ? d.cls : "rifle";
-    const slug = c === "shotgun" && at === "hp" && SX.SLUG;
+    const slug = c === "shotgun" && SX.ammoLump && SX.ammoLump(d && d.caliber || "12게이지", at) > 0;
     return {
       kb: KB_CLS[c],
       pel: c === "shotgun" && !slug ? Math.max(1, d && d.pellets || 6) : 1,
@@ -448,7 +448,7 @@
   A.bleedAt = function(F, x, y, ang) {
     blood(F, x, y - .45, ang == null ? Math.random() * 6.28 : ang, 6);
   };
-  A.shootVis = function(F, from, x, y, ang, range, vel) {
+  A.shootVis = function(F, from, x, y, ang, range, vel, tc) {
     const v = vel || 75;
     A.bullets.push({
       floor: F.idx,
@@ -465,7 +465,8 @@
       falloff: 0,
       crit: 0,
       trail: [],
-      vis: true
+      vis: true,
+      tc: tc || 0
     });
   };
   A.gunVel = g => {
@@ -491,7 +492,7 @@
     const d = g && (I.def(g.name) || g);
     return (d && d.look || 1) * (g && g.fxLook || 1);
   };
-  A.hitEnemy = function(F, e, dmg, ang, by, crit, at, tk) {
+  A.hitEnemy = function(F, e, dmg, ang, by, crit, at, tk, cal) {
     if (typeof at === "boolean") {
       tk = at;
       at = null;
@@ -503,31 +504,69 @@
       w: hc.w,
       q: hc.q
     } : null;
-    if (SX.coop && SX.coop.remoteHit(e, dmg, ang, crit, by, at, tk, hc, fx)) return;
-    A.damageEnemy(F, e, dmg, ang, by, crit, at, fx);
+    if (SX.coop && SX.coop.remoteHit(e, dmg, ang, crit, by, at, tk, hc, fx, cal)) return;
+    A.damageEnemy(F, e, dmg, ang, by, crit, at, fx, cal);
   };
-  A.noise = function(F, x, y, radius, quiet, fuzz, known) {
-    if (!known && SX.coop && SX.coop.noise) SX.coop.noise(F, x, y, radius, quiet, fuzz);
-    const cat = radius >= 40 ? null : quiet ? "step" : radius >= 20 ? "gun" : "item", SP = SX.sndProp;
+  A.noise = function(F, x, y, radius, quiet, fuzz, known, o) {
+    if (!known && SX.coop && SX.coop.noise) SX.coop.noise(F, x, y, radius, quiet, fuzz, o);
+    if (o && o.w) {
+      if (A.mine()) cueHear(F, x, y, radius, o);
+      return;
+    }
+    const cat = radius >= 40 ? null : quiet ? "step" : radius >= 20 || o && o.gun ? "gun" : "item", SP = SX.sndProp;
+    const host = A.mine(), virt = !!(o && o.re), sup = !!(o && o.sup), gunny = !quiet && radius < 40 && (radius >= 20 || sup || !!(o && o.gun));
+    let same = false;
+    if (gunny && host) {
+      const M = A._nzMem || (A._nzMem = []), now = A.clock;
+      for (let i = M.length - 1; i >= 0; i--) if (M[i].t > now || now - M[i].t >= 30) M.splice(i, 1);
+      same = M.some(m => m.f === F.idx && Math.hypot(m.x - x, m.y - y) <= 3);
+      M.push({
+        x,
+        y,
+        f: F.idx,
+        t: now
+      });
+      if (M.length > 16) M.shift();
+    }
+    const LS = [];
     for (const e of A.enemies) {
       if (!e.alive || e.floor !== F.idx) continue;
+      if (virt && e.type !== "scav") continue;
       const rr = e.type === "zombie" ? radius * A.Z_EAR : radius;
-      if (Math.hypot(e.x - x, e.y - y) > rr) continue;
+      const d = Math.hypot(e.x - x, e.y - y);
+      if (d > rr) continue;
       if (cat && SP && SP.hears && !SP.hears(F, x, y, e.x, e.y, rr, cat)) continue;
+      const PZ = host ? PRS(e) : null;
+      let fz = fuzz || 0;
+      if (PZ && gunny) fz = Math.max(fz, Math.min(6, d * .25)) * (sup ? 2 : 1) * (same ? .6 : 1);
+      if (o && o.tr) fz = 0;
       let lx = x, ly = y;
-      if (fuzz) {
-        const a = Math.random() * Math.PI * 2, r = fuzz * (.5 + Math.random() * .5), qx = x + Math.cos(a) * r, qy = y + Math.sin(a) * r;
+      if (fz) {
+        const a = Math.random() * Math.PI * 2, r = fz * (.5 + Math.random() * .5), qx = x + Math.cos(a) * r, qy = y + Math.sin(a) * r;
         if (!F.blocked(qx, qy)) {
           lx = qx;
           ly = qy;
         }
       }
-      if (quiet && radius <= 3 && e.ai === "wander" && !(e.lureT > 0)) e.reactT = .5;
-      e.lureX = lx;
-      e.lureY = ly;
-      e.lureT = quiet ? Math.max(e.lureT, 2.5) : 6 + Math.random() * 3;
+      if (PZ && e.ai !== "chase") {
+        LS.push({
+          e,
+          d,
+          lx,
+          ly
+        });
+        continue;
+      }
+      lureOld(e, lx, ly, radius, quiet);
     }
+    if (LS.length) persHear(F, x, y, radius, quiet, gunny, (o && o.re) | 0, LS);
   };
+  function lureOld(e, lx, ly, radius, quiet) {
+    if (quiet && radius <= 3 && e.ai === "wander" && !(e.lureT > 0)) e.reactT = .5;
+    e.lureX = lx;
+    e.lureY = ly;
+    e.lureT = quiet ? Math.max(e.lureT, 2.5) : 6 + Math.random() * 3;
+  }
   A.newPlayer = function(kit, x, y, floor) {
     return A.player = {
       kind: "player",
@@ -634,7 +673,7 @@
     player: 1 / 5
   };
   const ZB_FROM = new Set([ "zombie", "dog", "brute", "hazmat" ]);
-  A.rollInjury = function(p, dmg, cal, by, from) {
+  A.rollInjury = function(p, dmg, cal, by, from, xb) {
     if (!p || SX.game.state !== "raid" || SX.game.god || dmg < 3) return;
     if (!by && ZB_FROM.has(from)) by = {
       kind: "enemy",
@@ -657,7 +696,8 @@
       return;
     }
     const heavy = cal === "7.62mm" || cal === "12게이지" || dmg >= 25;
-    if (r() < (heavy ? .22 : .1) * bm) A.injure(p, "bleedH"); else if (r() < .35 * bm) A.injure(p, "bleedL");
+    const xm = bm * (xb > 1 ? xb : 1);
+    if (r() < (heavy ? .22 : .1) * xm) A.injure(p, "bleedH"); else if (r() < .35 * xm) A.injure(p, "bleedL");
     if (dmg >= 20 && r() < .08) A.injure(p, "frac");
   };
   A.tickInjury = function(F, p, dt) {
@@ -906,6 +946,9 @@
           if ((w.ammo || 0) <= 0) {
             if (In.pressed("fire")) {
               SX.audio.play("empty");
+              if (SX.game.state === "raid") A.noise(F, p.x, p.y, 8, true, 0, false, {
+                w: "dry"
+              });
               A.startReload(p);
             }
             p.cool = .25;
@@ -947,6 +990,12 @@
       seq: SX.audio.reloadSeq ? SX.audio.reloadSeq(g, !((g.ammo || 0) > 0), rt) : [],
       k: 0
     };
+    if (SX.game.state === "raid" && p === A.player) {
+      const F0 = SX.game.floorObj();
+      if (F0) A.noise(F0, p.x, p.y, 10, true, 0, false, {
+        w: "rl"
+      });
+    }
     if (s.swap) SX.log("탄 종류 바꿈: " + I.typeName(g.caliber, I.typeOf(g)) + " → " + I.typeName(g.caliber, s.at) + " · 들어 있던 탄은 탄창으로 뺍니다");
     if (s.mult === 2) SX.log("가방에서 꺼냅니다 — 두 배 걸립니다"); else if (s.mult === 3) SX.log("다른 총에서 옮겨 담습니다 — 세 배 걸립니다");
   };
@@ -1140,7 +1189,8 @@
       shot: opt.shot || 0,
       at: opt.at || null,
       trail: [],
-      wn: opt.wn || null
+      wn: opt.wn || null,
+      end: opt.end || 0
     });
   };
   A.ARMOR_PEN = {
@@ -1154,17 +1204,30 @@
     const f = A.ARMOR_PEN[cal] != null ? A.ARMOR_PEN[cal] : 1, T = AT(at);
     return !T ? f : T.armorAdd ? Math.min(1, f + T.armorAdd) : f * (T.armorMul || 1);
   };
-  A.fleshMul = at => {
-    const T = AT(at);
-    return T ? T.dmg : 1;
+  A.fleshMul = (at, cal) => {
+    if (!at || !SX.ammoSpec) return 1;
+    const S = SX.ammoSpec(cal || "9mm", at);
+    return S && S.fl ? S.fl : 1;
   };
   A.helmFactor = at => {
     const T = AT(at);
     return T ? T.helm : .45;
   };
+  A.enemyArmor = function(e, arm, dmg, cal, at, head) {
+    if (cal && arm && A.armorClsOf(arm) > 0) return A.armorHit(arm, dmg, A.penOf(cal, at), !!head, A.adOf(cal, at), cal === "melee");
+    return at ? dmg * A.fleshMul(at, cal) : dmg;
+  };
+  A.vestTake = function(arm, cal, at) {
+    if (!arm || !(A.armorClsOf(arm) > 0)) return 1;
+    const d = I.def(arm.name) || arm;
+    return A.penHit(arm.cls || d.cls || 3, arm.armor, arm.armorMax || d.armorMax || d.armor || 1, 1, A.penOf(cal, at), 1, cal === "melee").dmg;
+  };
+  A.mine = () => !SX.authority || SX.authority.mine();
   A.penOf = (cal, at) => {
-    const p = A.PEN[cal] != null ? A.PEN[cal] : 2, T = AT(at);
-    return T && cal !== "melee" && cal !== "blast" ? Math.max(1, Math.min(6, p + T.pen)) : p;
+    const p = A.PEN[cal] != null ? A.PEN[cal] : 2;
+    if (!at || cal === "melee" || cal === "blast" || !SX.ammoSpec) return p;
+    const S = SX.ammoSpec(cal, at);
+    return S && S.pen != null ? Math.max(1, Math.min(7, S.pen)) : p;
   };
   const HB = A.HB = {
     zomb: {
@@ -1359,10 +1422,23 @@
   };
   A.enemyAmmo = function(e) {
     if (!e || e.atype !== undefined) return e ? e.atype : "";
-    const gd = I.def(e.gun) || {}, q = (SX.ENEMY_AMMO || [])[Math.max(1, Math.min(4, e.tier | 0)) - 1] || [ 0, 0 ];
+    const gd = I.def(e.gun) || {}, q = (SX.ENEMY_AMMO || [])[Math.max(1, Math.min(4, e.tier | 0)) - 1] || {}, cal = gd.caliber || "9mm", ok = k => SX.ammoOk ? SX.ammoOk(cal, k) : k === "ap" || k === "hp";
     const r = new SX.Rng((SX.hash((e.gun || "") + "|" + Math.round((e.sx || 0) * 10) + "|" + Math.round((e.sy || 0) * 10) + "|" + e.floor) ^ 1540483477) >>> 0).f();
     let at = "";
-    if (e.boss || e.named) at = "ap"; else if (e.variant === "sniper") at = r < .5 ? "ap" : ""; else if (r < q[1]) at = "ap"; else if (r < q[0] + q[1] && gd.caliber !== "12게이지") at = "hp";
+    if (e.boss || e.named) at = ok("w") && r < .25 ? "w" : "ap"; else if (e.variant === "sniper") at = r < .5 ? "ap" : r < .75 && ok("mk") ? "mk" : ""; else if (Array.isArray(q)) {
+      if (r < (q[1] || 0)) at = "ap"; else if (r < (q[0] || 0) + (q[1] || 0) && cal !== "12게이지") at = "hp";
+    } else {
+      let acc = 0;
+      for (const k of Object.keys(q)) {
+        acc += +q[k] || 0;
+        if (r < acc) {
+          at = k;
+          break;
+        }
+      }
+    }
+    if (at === "hp" && cal === "12게이지") at = "";
+    if (at && !ok(at)) at = "";
     return e.atype = at;
   };
   A.fireGun = function(F, p, g) {
@@ -1380,19 +1456,30 @@
       p.boxOn = false;
       SX.log("상자를 벗고 쐈습니다");
     }
+    {
+      const hs = SX.ammoSpec && SX.ammoSpec(g.caliber, I.typeOf(g));
+      if (hs && hs.dud && Math.random() < hs.dud) {
+        g.ammo--;
+        p.cool = g.rof + (SX.HM && SX.HM.dly || .35);
+        SX.audio.play("empty");
+        SX.ui && SX.ui.hudDirty();
+        return;
+      }
+    }
     p.cool = g.rof;
     g.ammo--;
     const mx = p.x + Math.cos(p.aim) * .7, my = p.y - .55 + Math.sin(p.aim) * .7;
     const mzOk = A.bulletClear(F, p.x, p.y - .1, mx, my + .45), bx = mzOk ? mx : p.x, by = mzOk ? my : p.y - .55;
     const aimD = p.aimX != null ? Math.hypot(p.aimX - bx, p.aimY - by) : null;
-    const at = I.typeOf(g), slug = at === "hp" && g.pellets && SX.SLUG;
+    const at = I.typeOf(g), AS = SX.ammoSpec && SX.ammoSpec(g.caliber, at) || {}, lump = g.pellets && SX.ammoLump ? SX.ammoLump(g.caliber, at) : 0, slug = lump > 0 && SX.SLUG;
+    const dmk = AS.dm || 1, spk = AS.spr || 1, bend = AS.fire ? 1 : AS.blast ? 2 : 0;
     const n = slug ? 1 : g.pellets || 1;
     const angs = [], shot = A.shotSeq = (A.shotSeq || 0) + 1;
     for (let k = 0; k < n; k++) {
       const worn = (100 - (g.wear == null ? 100 : g.wear)) / 100;
-      const a = p.aim + (Math.random() - .5) * 2 * ((p.spread + (n > 1 ? g.spread || .05 : 0)) * (1 + worn * .8));
-      const far = A.canShootHere() ? 120 : slug ? slug.range : n > 1 ? 26 : 44;
-      if (slug) A.shoot(F, p, bx, by, a, g.dmg * g.pellets * slug.k, (g.dmgHead || g.dmg) * g.pellets * slug.k, {
+      const a = p.aim + (Math.random() - .5) * 2 * ((p.spread + (n > 1 ? g.spread || .05 : 0)) * (1 + worn * .8) * spk);
+      const far = A.canShootHere() ? 120 : AS.range ? AS.range : slug ? slug.range : n > 1 ? 26 : 44;
+      if (slug) A.shoot(F, p, bx, by, a, g.dmg * g.pellets * slug.k * lump * dmk, (g.dmgHead || g.dmg) * g.pellets * slug.k * lump * dmk, {
         falloff: slug.falloff,
         aimD,
         range: far,
@@ -1400,8 +1487,9 @@
         vel: A.gunVel(g),
         shot,
         at,
-        wn: g.name
-      }); else A.shoot(F, p, bx, by, a, g.dmg, g.dmgHead, {
+        wn: g.name,
+        end: bend
+      }); else A.shoot(F, p, bx, by, a, g.dmg * dmk, g.dmgHead ? g.dmgHead * dmk : g.dmgHead, {
         falloff: g.falloff,
         aimD,
         range: far,
@@ -1409,13 +1497,23 @@
         vel: A.gunVel(g),
         shot,
         at,
-        wn: g.name
+        wn: g.name,
+        end: k === 0 ? bend : 0
       });
       angs.push(a);
     }
-    if (SX.coop && SX.coop.inCoop()) SX.coop.shot(F, bx, by, angs, g, slug ? slug.range : n > 1 ? 26 : 44);
+    const nzm = (g.quiet ? AS.sndQ || AS.snd : AS.snd) || 1, nzo = g.quiet || nzm < 1 || AS.fz0 ? {
+      sup: g.quiet ? 1 : 0,
+      gun: nzm < 1 ? 1 : 0,
+      tr: AS.fz0 ? 1 : 0
+    } : undefined;
+    if (SX.coop && SX.coop.inCoop()) SX.coop.shot(F, bx, by, angs, g, AS.range || (slug ? slug.range : n > 1 ? 26 : 44), {
+      nm: nzm,
+      tr: AS.fz0 ? 1 : 0,
+      tc: at === "tr" ? 1 : at === "db" ? 2 : 0
+    });
     if (SX.aim) SX.aim.shot(F, p, g);
-    p.bloom = Math.min(.12, p.bloom + (g.bloom != null ? g.bloom : .026) * (SX.skills ? SX.skills.mul("shoot") : 1));
+    p.bloom = Math.min(.12, p.bloom + (g.bloom != null ? g.bloom : .026) * (SX.skills ? SX.skills.mul("shoot") : 1) * (AS.bloom || 1));
     const fl = g.fxFlash != null ? g.fxFlash : 1;
     p.kick = 1;
     p.muzzleT = g.quiet || fl < .5 ? .03 : .05;
@@ -1431,7 +1529,9 @@
       surface: SX.sndPlace ? SX.sndPlace.casingOf(SX.audio.surfOf(SX.sndPlace.fsAt(F, p.x, p.y))) : SX.audio.surfOf ? SX.audio.surfOf(F.fs[F.i(Math.floor(p.x), Math.floor(p.y))]) : "conc"
     });
     SX.light.flash(F.idx, mx, my, g.quiet ? 2 : Math.max(1.2, 5 * fl), [ 255, 210, 130 ], .07);
-    SX.view.shake((g.kick != null ? g.kick : 1.3) * (p.aimHeld ? .8 : 1) * (SX.skills ? SX.skills.mul("shoot") : 1));
+    SX.view.shake((g.kick != null ? g.kick : 1.3) * (p.aimHeld ? .8 : 1) * (SX.skills ? SX.skills.mul("shoot") : 1), .4);
+    if (p === A.player && SX.view.kickAdd) SX.view.kickAdd(p.aim + Math.PI, A.kickPx(g) * (p.aimHeld ? .8 : 1) * (SX.skills ? SX.skills.mul("shoot") : 1));
+    p.kickB = KICK_BIG[g.cls] ? 2 : 1;
     const ca = p.aim + Math.PI / 2 + (Math.random() - .5);
     A.part({
       floor: F.idx,
@@ -1449,7 +1549,7 @@
     });
     smoke(F, mx, my, 1);
     p.shotAt = A.clock;
-    A.noise(F, p.x, p.y, (g.quiet ? 7 : 30) * (g.fxNoise || 1) * (SX.wx ? SX.wx.shotMul(F, p.x, p.y) : 1), false, g.fxFuzz || 0, true);
+    A.noise(F, p.x, p.y, (g.quiet ? 7 : 30) * (g.fxNoise || 1) * nzm * (SX.wx ? SX.wx.shotMul(F, p.x, p.y) : 1), false, g.fxFuzz || 0, true, nzo);
     SX.ui && SX.ui.hudDirty();
     if (g.ammo <= 0) SX.audio.play("empty", {
       delay: .05
@@ -1548,7 +1648,7 @@
         w: m.name
       };
       const mc = Math.random() < A.meleeCrit();
-      A.hitEnemy(F, e, m.dmg * (.85 + Math.random() * .3) * (e.hasArmor ? .7 : 1), Math.atan2(dy, dx), p, mc);
+      A.hitEnemy(F, e, m.dmg * (.85 + Math.random() * .3), Math.atan2(dy, dx), p, mc, undefined, undefined, "melee");
       if (SX.ui && !e.spar) SX.ui.hitMarker(mc);
       hit = true;
     }
@@ -1575,7 +1675,63 @@
       A.hitTarget(F, pr, cx, cy - .45, m.dmg * (.85 + Math.random() * .3) * (crit ? 2.2 : 1), crit, null, "melee", null, true);
       tHit = true;
     }
+    if (p === A.player && SX.view && SX.view.meleePunch) {
+      const h2 = hit || tHit, hv = !!(k && k.kind === "heavy");
+      SX.view.meleePunch(p.aim, k ? hv ? h2 ? 5 : 2.6 : h2 ? 4 : 2 : h2 ? 3.5 : 1.6, k ? hv ? .8 : .45 : .38, k ? hv ? 5 : 7 : 8);
+    }
     return hit || tHit;
+  };
+  const KICK_BASE = {
+    pistol: [ 1, 1.2 ],
+    revolver: [ 1.2, 1.5 ],
+    smg: [ .9, 1.7 ],
+    rifle: [ 1.3, 1.6 ],
+    lmg: [ 2, 2.2 ],
+    sniper: [ 2.6, 3 ],
+    shotgun: [ 2.4, 3 ]
+  }, KICK_BIG = {
+    lmg: 1,
+    sniper: 1,
+    shotgun: 1
+  };
+  A.kickPx = function(g) {
+    const kk = g && g.kick != null ? g.kick : 1.3, b = g ? KICK_BASE[g.cls] : null;
+    return b ? b[0] * Math.max(.85, Math.min(1.15, kk / b[1])) : Math.max(.8, Math.min(2.8, .55 + .6 * kk));
+  };
+  A.KICK_BIG = KICK_BIG;
+  const nudgeSS = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+  A.fistEnv = sw => {
+    const u = 1 - sw / .22;
+    return !(u > 0) || u >= 1 ? 0 : u < .3 ? 1 - Math.pow(1 - u / .3, 3) : u < .45 ? 1 : 1 - nudgeSS((u - .45) / .55);
+  };
+  A.bodyNudge = function(a) {
+    if (!a || a.kind !== "player" && a.kind !== "peer" && a.kind !== "ally") return null;
+    const ME = SX.melee, aim = a.kind === "ally" ? a.face || 0 : a.aim || 0, c = Math.cos(aim), s = Math.sin(aim), m = Math.max(Math.abs(c), Math.abs(s)) || 1;
+    let k = 0, B = 1, sg = -1;
+    if (ME && ME.active(a)) {
+      const P = ME.prof(a.swingK, a.swingWho);
+      if (P) {
+        const e = Math.max(0, Math.min(P.T, P.T - a.swing)), e1 = P.w + P.s, e2 = e1 + P.f;
+        k = e < P.w ? 0 : e < e1 ? nudgeSS((e - P.w) / P.s) : e < e2 ? 1 : 1 - nudgeSS((e - e2) / (P.b * .45));
+        B = P.kind === "heavy" ? 2 : 1;
+        sg = 1;
+        if (P.kind === "stab") {
+          B = 2;
+          k = e < e1 ? k * .5 : e < e2 ? .5 + .5 * nudgeSS((e - e1) / P.f) : k;
+        }
+      }
+    } else if (a.swing > 0 && !a.swingW) {
+      k = A.fistEnv(a.swing);
+      sg = 1;
+    } else if (a.kick > 0) {
+      k = Math.min(1, a.kick);
+      B = a.kickB || 1;
+    }
+    const z = v => {
+      const r = Math.round(v);
+      return r === 0 ? 0 : r;
+    };
+    return [ z(sg * c / m * B * k), z(sg * s / m * B * k) ];
   };
   A.TAKE_T = .55;
   A.BACK_ARC = 2;
@@ -1803,6 +1959,9 @@
       };
       p.reload = null;
       SX.audio.play("bandage");
+      if (SX.game.state === "raid") A.noise(F, p.x, p.y, 8, true, 0, false, {
+        w: "heal"
+      });
     } else if (it.kind === "cure") {
       const no = SX.game.canCure && SX.game.canCure();
       if (no) {
@@ -1911,12 +2070,61 @@
     "5.56mm": 4,
     "7.62mm": 5
   };
+  A.PEN_TAKE = {
+    2: 1,
+    1: .85,
+    0: .55,
+    "-1": .28,
+    "-2": .12,
+    "-3": .05
+  };
+  A.PEN_WEAR = {
+    1: 1,
+    0: .8,
+    "-1": .6,
+    "-2": .45
+  };
+  A.PEN_WK = .4;
+  A.MELEE_FLOOR = .5;
+  A.effCls = (cls, dur, max) => {
+    if (!(cls > 0) || !(dur > 0)) return 0;
+    const r = dur / (max > 0 ? max : dur);
+    return Math.max(0, cls - (r < .2 ? 2 : r < .5 ? 1 : 0));
+  };
+  A.penHit = function(cls, dur, max, dmg, pen, ad, melee) {
+    const c = A.effCls(cls, dur, max);
+    if (c <= 0 || !(dmg > 0)) return {
+      dmg,
+      wear: 0,
+      cls: c,
+      d: null
+    };
+    const d = Math.round(pen || 0) - c, cl = (v, a, b) => Math.max(a, Math.min(b, v));
+    let k = A.PEN_TAKE[cl(d, -3, 2)];
+    if (melee) k = Math.max(k, A.MELEE_FLOOR);
+    let taken = dmg * k, wear = dmg * (ad != null ? ad : 1) * A.PEN_WEAR[cl(d, -2, 1)] * A.PEN_WK;
+    if (wear > dur) {
+      const f = dur / wear;
+      taken = dmg - (dmg - taken) * f;
+      wear = dur;
+    }
+    return {
+      dmg: taken,
+      wear,
+      cls: c,
+      d
+    };
+  };
+  A.adOf = (cal, at) => {
+    if (!at || cal === "melee" || cal === "blast" || !SX.ammoSpec) return 1;
+    const S = SX.ammoSpec(cal, at);
+    return S && S.ad != null ? S.ad : 1;
+  };
   const armorCls = arm => {
     const d = I.def(arm.name) || arm;
-    let c = arm.cls || d.cls || 3;
+    const c = arm.cls || d.cls || 3;
     const mx = arm.armorMax || d.armorMax || d.armor || 1;
-    if (arm.armor < mx * .3) c--;
-    return c;
+    return A.effCls(c, arm.armor, mx);
   };
   A.armorClsOf = arm => arm && arm.armor > 0 ? armorCls(arm) : 0;
   A.armorSlow = k => [ "armor", "helmet" ].reduce((s, n) => {
@@ -1925,17 +2133,16 @@
     const v = it.slow != null ? it.slow : (I.def(it.name) || {}).slow;
     return s + (v || 0);
   }, 0);
-  A.armorHit = function(arm, dmg, pen, head) {
+  A.armorHit = function(arm, dmg, pen, head, ad, melee) {
     if (!arm || !(arm.armor > 0) || dmg <= 0) return dmg;
-    const cls = armorCls(arm);
-    let taken, wear;
-    if (cls >= pen) {
-      taken = dmg * (head ? .2 : .25);
-      wear = (dmg - taken) * (.35 + .1 * pen);
-    } else {
-      taken = dmg * Math.min(1, .5 + .15 * (pen - cls));
-      wear = dmg * .25;
-    }
+    const d = I.def(arm.name) || arm, r = A.penHit(arm.cls || d.cls || 3, arm.armor, arm.armorMax || d.armorMax || d.armor || 1, dmg, pen, ad, melee);
+    arm.armor = Math.max(0, arm.armor - r.wear);
+    return r.dmg;
+  };
+  const zbHit = function(arm, dmg, head) {
+    if (!arm || !(arm.armor > 0) || dmg <= 0) return dmg;
+    const d = I.def(arm.name) || arm, mx = arm.armorMax || d.armorMax || d.armor || 1, c = (arm.cls || d.cls || 3) - (arm.armor < mx * .3 ? 1 : 0);
+    let taken = c >= 1 ? dmg * (head ? .2 : .25) : dmg * .65, wear = c >= 1 ? (dmg - taken) * .45 : dmg * .25;
     if (wear > arm.armor) {
       const k = arm.armor / wear;
       taken = dmg - (dmg - taken) * k;
@@ -1945,6 +2152,8 @@
     return taken;
   };
   A.hurtPlayer = function(dmg, src, head, ang, cal, from, meta, at) {
+    if (!Number.isFinite(+dmg)) return;
+    dmg = +dmg;
     if (typeof meta === "string") {
       at = meta;
       meta = null;
@@ -1952,8 +2161,10 @@
     const p = A.player;
     if (!p || !p.alive || SX.game.god) return;
     const k = p.kit, d0 = dmg, J0 = Object.assign({}, inj(p)), arm = head ? k.helmet : k.armor;
-    if (at && !(arm && arm.armor > 0)) dmg *= A.fleshMul(at);
-    dmg = A.armorHit(arm, dmg, A.penOf(cal, at), head);
+    const bareAt = !!at && !(A.armorClsOf(arm) > 0);
+    if (bareAt) dmg *= A.fleshMul(at, cal);
+    const zb = cal === "melee" && (A._hitBy && A._hitBy.type === "zombie" || ZB_FROM.has(from));
+    dmg = zb ? zbHit(arm, dmg, head) : A.armorHit(arm, dmg, A.penOf(cal, at), head, A.adOf(cal, at), cal === "melee");
     p.hurtT = .5;
     SX.audio.play("hurt", {
       vol: .8
@@ -1989,7 +2200,7 @@
     p.hp -= dmg;
     p.reload = null;
     if (p.use && p.use.it.kind !== "cure") p.use = null;
-    if (!(SX.hub && SX.hub.fight)) A.rollInjury(p, dmg, cal, A._hitBy, from);
+    if (!(SX.hub && SX.hub.fight)) A.rollInjury(p, dmg, cal, A._hitBy, from, bareAt && SX.ammoSpec && (SX.ammoSpec(cal, at) || {}).bleed ? 2 : 1);
     if (SX.recap && SX.game.state === "raid") SX.recap.hit({
       d0,
       d: dmg,
@@ -2038,65 +2249,299 @@
   };
   const EFIRE = {
     pistol: {
-      dmg: 10,
-      cd: 1.1,
+      cd: 1.25,
       burst: 1,
       gap: 0,
       range: 22,
       acc: 0
     },
     revolver: {
-      dmg: 15,
-      cd: 1.5,
+      cd: 1.7,
       burst: 1,
       gap: 0,
       range: 22,
       acc: .03
     },
     smg: {
-      dmg: 8,
-      cd: 1.2,
-      burst: 4,
-      gap: .12,
+      cd: 1.7,
+      burst: 3,
+      gap: .1,
       range: 20,
       acc: -.05
     },
     rifle: {
-      dmg: 14,
-      cd: 1,
-      burst: 3,
-      gap: .22,
+      cd: 2,
+      burst: 2,
+      gap: .2,
       range: 28,
-      acc: .05
+      acc: 0
     },
     lmg: {
-      dmg: 11,
-      cd: 1.7,
-      burst: 6,
+      cd: 2.4,
+      burst: 4,
       gap: .1,
       range: 28,
-      acc: -.03
+      acc: -.05
     },
     sniper: {
-      dmg: 42,
       cd: 2.8,
       burst: 1,
       gap: 0,
       range: 38,
-      acc: .3,
-      head: 1.3
+      acc: .3
     },
     shotgun: {
-      dmg: 7,
-      cd: 1.3,
+      cd: 1.6,
       burst: 1,
       gap: 0,
       range: 13,
-      acc: 0,
-      pellets: 6
+      acc: 0
+    },
+    byGun: {
+      "K5 권총": {
+        cd: .91
+      },
+      ".38 리볼버": {
+        cd: .92
+      },
+      "K13 소음권총": {
+        cd: .82
+      },
+      "K7 소음기관단총": {
+        cd: 2.02
+      },
+      "M16A1 소총": {
+        cd: 2.5
+      },
+      "K2 소총": {
+        cd: 2.65
+      },
+      "K2C1 소총": {
+        cd: 2.82
+      },
+      엽총: {
+        cd: 4.34
+      },
+      "USAS-12 산탄총": {
+        cd: 2.96
+      },
+      "사제 기관단총": {
+        cd: 1.4
+      },
+      "사제 사냥총": {
+        cd: 2.61
+      },
+      "사제 파이프 권총": {
+        cd: .2
+      },
+      "사제 산탄총": {
+        cd: .2
+      },
+      "K1A 기관단총": {
+        cd: 3.42,
+        burst: 2,
+        acc: -.1
+      },
+      "K3 기관총": {
+        cd: 3.53,
+        burst: 3,
+        acc: -.1
+      },
+      "K14 저격소총": {
+        cd: 3.94,
+        acc: .1
+      }
     }
   };
   A.EFIRE = EFIRE;
+  A.efire = gd => {
+    const c = EFIRE[gd && gd.cls || "pistol"] || EFIRE.pistol, o = gd && EFIRE.byGun[gd.name];
+    return o ? Object.assign({}, c, o) : c;
+  };
+  A.GEAR = {
+    vest: [ .1, .25, .45, .65 ],
+    helmet: [ .15, .3, .45, .6 ],
+    rig: [ .3, .5, .7, .9 ],
+    nade: [ .08, .15, .25, .35 ],
+    dur: [ .4, 1 ],
+    rigs: [ [ "기본 리그" ], [ "기본 리그" ], [ "기본 리그", "전술 조끼" ], [ "전술 조끼", "플레이트 캐리어" ] ],
+    meds: [ [ "붕대", "진통제", "소독약" ], [ "붕대", "진통제", "소독약", "지혈대" ], [ "붕대", "지혈대", "진통 주사기", "항생제" ], [ "지혈대", "진통 주사기", "구급킷", "군용 응급 파우치" ] ]
+  };
+  const GEAR_HATS = [ "beanie", "hood", "bandana", "cap", null ];
+  const gearRng = (e, salt) => new SX.Rng((SX.hash("gear|" + Math.round((e.sx != null ? e.sx : e.x || 0) * 10) + "|" + Math.round((e.sy != null ? e.sy : e.y || 0) * 10) + "|" + e.floor + "|" + (e.gseed | 0)) ^ Math.imul((SX.raid && SX.raid.seed) | 0, 2654435761 | 0) ^ (salt | 0)) >>> 0);
+  A.enemyGear = function(e, o) {
+    o = o || {};
+    const G = A.GEAR, t = Math.max(1, Math.min(4, (o.tier || e.tier || 2) | 0)), best = !!o.best, r = gearRng(e, o.salt), lv = best ? 4 : t;
+    const arm = (kind, on) => {
+      if (!on) return null;
+      const n = SX.pickArmor ? SX.pickArmor(r, kind, lv) : kind === "armor" ? "방탄조끼" : "방탄모", d = I.def(n);
+      if (!d) return null;
+      const mx = d.armorMax || d.armor || 1, lo = best ? .7 : G.dur[0], f = lo + (G.dur[1] - lo) * r.f();
+      return I.mk(n, {
+        armor: Math.max(1, Math.round(mx * f)),
+        armorMax: mx
+      });
+    };
+    e.vest = arm("armor", o.vest != null ? !!o.vest : r.f() < G.vest[t - 1]);
+    e.helmet = arm("helmet", o.helmet != null ? !!o.helmet : r.f() < G.helmet[t - 1]);
+    e.rig = best || r.f() < G.rig[t - 1] ? I.mk(r.pick(G.rigs[lv - 1])) : null;
+    const ml = G.meds[lv - 1].filter(n => I.def(n)), nm = best ? 2 : r.i(3);
+    e.meds = [];
+    for (let k = 0; k < nm && ml.length; k++) {
+      const m = I.mk(r.pick(ml));
+      if (m) e.meds.push(m);
+    }
+    e.nadeN = e.armed && (best || r.f() < G.nade[t - 1]) ? 1 : 0;
+    if (e.armed && !e.melee && SX.data.melee && SX.data.melee.length) {
+      e.melee = I.mk(r.pick(SX.data.melee).name);
+      if (e.melee) e.meleeDmg = e.melee.h > 2 ? 26 : 16;
+    }
+    if (!o.keepLook && e.spec && e.spec.kind === "scav" && !!e.helmet !== (e.spec.hat === "helmet")) {
+      const s = Object.assign({}, e.spec, {
+        hat: e.helmet ? "helmet" : r.pick(GEAR_HATS)
+      });
+      delete s.key;
+      s.key = "s" + SX.hash(JSON.stringify(s));
+      e.spec = s;
+    }
+    if (e.type === "scav") A.enemyPers(e);
+    return e;
+  };
+  A.PERS = {
+    rush: {
+      m0: 80,
+      pN: 1,
+      pF: .9,
+      keep: [ 1.5, 4 ],
+      sus: .7,
+      fb: 20,
+      fl: 8
+    },
+    ambush: {
+      m0: 65,
+      pN: 1,
+      pF: .6,
+      keep: [ 6, 10 ],
+      sus: 1,
+      fb: 35,
+      fl: 15
+    },
+    hunter: {
+      m0: 65,
+      pN: 1,
+      pF: .7,
+      keep: [ 4.5, 9 ],
+      sus: 2,
+      fb: 35,
+      fl: 15
+    },
+    supp: {
+      m0: 60,
+      pN: .9,
+      pF: .5,
+      keep: [ 11, 16 ],
+      sus: 1,
+      fb: 40,
+      fl: 15
+    },
+    looter: {
+      m0: 45,
+      pN: .4,
+      pF: .2,
+      keep: [ 4.5, 9 ],
+      sus: .7,
+      fb: 35,
+      fl: 15
+    },
+    coward: {
+      m0: 30,
+      pN: 0,
+      pF: 0,
+      keep: [ 11, 16 ],
+      sus: .5,
+      fb: 25,
+      fl: 10
+    }
+  };
+  A.PERS_ORDER = [ "coward", "looter", "rush", "hunter", "ambush", "supp" ];
+  A.PERS_MIX = [ [ 35, 25, 20, 10, 5, 5 ], [ 20, 20, 20, 15, 15, 10 ], [ 10, 10, 20, 20, 25, 15 ], [ 5, 5, 20, 20, 30, 20 ] ];
+  A.PERS_GB = .35;
+  const PERS_SALT = 99066307, ARMED_P = [ .22, .32, .48, .65 ];
+  const PRS = e => e && e.pers && e.type === "scav" && !e.spar && !e.dormant && e.variant !== "sniper" ? A.PERS[e.pers] || null : null;
+  A.persOf = PRS;
+  A.enemyPers = function(e) {
+    if (!e) return null;
+    e.mor = null;
+    e.mor0 = null;
+    if (e.type !== "scav" || e.spar || e.variant === "sniper") {
+      e.pers = null;
+      return null;
+    }
+    const t = Math.max(1, Math.min(4, e.tier | 0 || 2)), G = A.GEAR, w = A.PERS_MIX[t - 1].slice();
+    if (e.boss || e.guard || e.named || e.escort) {
+      w[0] = 0;
+      w[1] = 0;
+      if (!e.armed) {
+        w[2] += w[5] / 2;
+        w[3] += w[5] / 2;
+        w[5] = 0;
+      }
+    }
+    const gv = (e.vest ? 1 : 0) + (e.helmet ? 1 : 0) + (e.rig ? 1 : 0) + (e.armed ? 1 : 0) - (G.vest[t - 1] + G.helmet[t - 1] + G.rig[t - 1] + ARMED_P[t - 1]);
+    let sum = 0;
+    for (let i = 0; i < 6; i++) {
+      w[i] *= Math.exp(A.PERS_GB * gv * (i === 2 || i === 4 ? 1 : i < 2 ? -1 : 0));
+      sum += w[i];
+    }
+    let u = gearRng(e, PERS_SALT).f() * sum, k = 0;
+    for (;k < 5; k++) {
+      if (u < w[k]) break;
+      u -= w[k];
+    }
+    while (k > 0 && !(w[k] > 0)) k--;
+    e.pers = A.PERS_ORDER[k];
+    return e.pers;
+  };
+  A.enemyKit = function(e) {
+    if (!e || !e.armed || !e.gun) return null;
+    if (e.gunIt && e.gunIt.name === e.gun) return e.gunIt;
+    const g = I.mk(e.gun);
+    if (!g || g.kind !== "gun") return null;
+    for (const n of e.gunMods || []) {
+      const m = I.mk(n);
+      if (m) I.attach(g, m);
+    }
+    I.setType(g, A.enemyAmmo(e));
+    g.ammo = g.magSize;
+    const md = I.def(I.magFor(g.caliber, I.typeOf(g))), n = e.boss || e.named ? 4 : Math.max(1, Math.min(4, e.tier | 0 || 2));
+    e.gunIt = g;
+    e.res = n * (md && md.cap || g.magSize);
+    e.dry = false;
+    return g;
+  };
+  A.enemyReload = function(e, g, fp) {
+    e.burst = 0;
+    const own = A.mine(), n = own ? Math.min(g.magSize, Math.max(0, e.res | 0)) : g.magSize;
+    if (n <= 0) {
+      if (!e.dry) A.moraleAdd(e, -20);
+      e.dry = true;
+      e.melee2 = true;
+      e.cool = fp.cd * (1 + Math.random() * .5);
+      if (!e.meleeDmg) e.meleeDmg = e.melee && e.melee.h > 2 ? 26 : 16;
+      return false;
+    }
+    if (own) {
+      e.res -= n;
+      g.ammo = n;
+    }
+    const rl = g.reload || 1.5;
+    e.cool = g.magSize > fp.burst ? rl : Math.max(fp.cd * (1 + Math.random() * .5), rl);
+    A.efx(e, "reload", {
+      range: 14,
+      vol: .55
+    }, PRS(e) && allies(e, 10, 1) && Math.random() < .5 ? "엄호해!" : "장전!");
+    return true;
+  };
   const MOD_P = [ .05, .15, .3, .45 ];
   A.rollGunMods = function(gunName, tier, seed, n) {
     const g = I.def(gunName);
@@ -2146,7 +2591,7 @@
       wy: 0,
       crawler: isZ && rng.f() < .25,
       armed: !isZ && rng.f() < [ .22, .32, .48, .65 ][tier - 1],
-      hasArmor: !isZ && rng.f() < [ .1, .25, .45, .65 ][tier - 1],
+      vest: !isZ && rng.f() < A.GEAR.vest[tier - 1],
       doorSkill: !isZ && rng.f() < .6,
       items: [],
       foe: null,
@@ -2172,8 +2617,13 @@
         e.gun = SX.enemyGun(rng, tier);
         e.gunMods = A.rollGunMods(e.gun, tier, posSeed(F, x, y));
       }
-      if (rng.f() < .2) e.items.push(I.mk("방탄모"));
-      if (e.spec.hat === "helmet") e.helmet = true;
+      const hd = rng.f();
+      e.gseed = Math.floor(hd * 1e9);
+      A.enemyGear(e, {
+        tier,
+        vest: e.vest,
+        helmet: hd < A.GEAR.helmet[tier - 1]
+      });
     }
     e.melee2 = isZ || !e.armed;
     e.hp0 = e.hp;
@@ -2285,11 +2735,11 @@
         torn: true
       });
     } else if (v === "sniper") {
+      e.pers = null;
       e.armed = true;
       e.melee2 = false;
       e.gun = "K14 저격소총";
       e.gunMods = rng.f() < .4 ? [ "전술 개머리판" ] : [];
-      e.melee = null;
       e.spec = Object.assign({}, e.spec, {
         key: "sv-snip",
         topStyle: "camo",
@@ -2619,7 +3069,7 @@
     e.awLook = false;
     const lost0 = !e.awLost && e.aw > 0;
     e.awLost = (e.awLost || 0) + dt;
-    if (lost0 && e.aw > W.half && e.ai !== "chase" && !e.awSure && e.awX != null) {
+    if (lost0 && e.aw > W.half && e.ai !== "chase" && !NST[e.ai] && !e.awSure && e.awX != null) {
       e.seenX = e.awX;
       e.seenY = e.awY;
       A.suspect(e, true);
@@ -3257,10 +3707,11 @@
       return;
     }
     if (T2.foe) {
-      A.damageEnemy(F, T2.foe, dmg, Math.atan2(T2.foe.y - e.y, T2.foe.x - e.x), e, head);
+      A.damageEnemy(F, T2.foe, dmg, Math.atan2(T2.foe.y - e.y, T2.foe.x - e.x), e, head, undefined, undefined, e.type === "scav" ? "melee" : undefined);
       return;
     }
-    const src = e.spar ? (e.name || "상대") + "의 주먹에 맞았습니다" : e.variant === "dog" ? "들개에게 물렸습니다" : e.variant === "brute" ? "덩치 감염체에게 짓눌렸습니다" : e.variant === "hazmat" ? "방호복 감염체에게 당했습니다" : e.type === "zombie" ? "감염체에게 당했습니다" : head ? "약탈자의 헤드샷에 당했습니다" : e.armed ? "약탈자의 총에 맞았습니다" : "약탈자의 둔기에 맞았습니다";
+    A.moraleAdd(e, 5);
+    const src = e.spar ? (e.name || "상대") + "의 주먹에 맞았습니다" : e.variant === "dog" ? "들개에게 물렸습니다" : e.variant === "brute" ? "덩치 감염체에게 짓눌렸습니다" : e.variant === "hazmat" ? "방호복 감염체에게 당했습니다" : e.type === "zombie" ? "감염체에게 당했습니다" : head ? "약탈자의 헤드샷에 당했습니다" : e.armed && !e.dry ? "약탈자의 총에 맞았습니다" : "약탈자의 둔기에 맞았습니다";
     if (T2.peer != null) {
       if (SX.coop) SX.coop.hurtPeer(T2.peer, dmg, src, head, Math.atan2(T2.y - e.y, T2.x - e.x), false, "melee", e.type === "zombie" ? e.variant === "dog" || e.variant === "brute" || e.variant === "hazmat" ? e.variant : "zombie" : "raider", e.nid);
       return;
@@ -3275,7 +3726,22 @@
       A._hitBy = null;
     }
   };
-  A.damageEnemy = function(F, e, dmg, ang, by, crit, at, fx) {
+  const BLD_BY = new WeakMap;
+  function bleedTick(F, e, dt) {
+    const t = Math.min(dt, e.bldT);
+    e.bldT -= t;
+    e.hp -= 1.5 * t;
+    e.bldN = (e.bldN || 0) + t;
+    if (e.bldN >= .7) {
+      e.bldN = 0;
+      A.decal(F, e.x + (Math.random() - .5) * .5, e.y + (Math.random() - .3) * .3, "drop");
+    }
+    if (e.hp <= 0) {
+      e.bldT = 0;
+      A.killEnemy(F, e, Math.random() * 6.28, false, false, BLD_BY.get(e) || null);
+    }
+  }
+  A.damageEnemy = function(F, e, dmg, ang, by, crit, at, fx, cal) {
     if (!e.alive) return;
     if (!e.type || dmg <= 0) return;
     if (e.spar) {
@@ -3313,7 +3779,12 @@
     }
     if (crit) {
       dmg = dmg * (by && (by.kind === "player" || by.kind === "peer" && !by.isAlly) ? 2.2 : 2);
-      dmg *= e.helmet ? A.helmFactor(at) : A.fleshMul(at);
+      dmg = e.type === "scav" && cal ? A.enemyArmor(e, e.helmet, dmg, cal, at, true) : dmg * (e.helmet ? A.helmFactor(at) : A.fleshMul(at, cal));
+    } else if (e.type === "scav" && (cal || at)) dmg = A.enemyArmor(e, e.vest, dmg, cal, at);
+    if (e.type === "scav" && at && cal && SX.ammoSpec && (SX.ammoSpec(cal, at) || {}).bleed && !(A.armorClsOf(crit ? e.helmet : e.vest) > 0) && e.hp - dmg > 0) {
+      e.bldT = 6;
+      e.bldN = 0;
+      BLD_BY.set(e, by || null);
     }
     if ((e.variant === "hazmat" || (A.VARIANTS[e.variant] || NOV).half) && !crit) dmg *= .5;
     e.hp -= dmg;
@@ -3350,6 +3821,7 @@
         }, SX.rnd.pick([ "엄폐!", "맞았어!", "저쪽이다!" ]));
       }
     }
+    if (e.hp > 0) A.persHurt(F, e, dmg, by);
     if (e.hp <= 0) A.killEnemy(F, e, ang, byEnemy, crit, by);
   };
   A.deathTick = function(e) {
@@ -3415,7 +3887,7 @@
     if (e.named && !mine) SX.log("☠ " + e.name + " 이(가) 쓰러졌습니다", "good");
     blood(F, e.x, e.y - .3, ang, 16);
     A.decal(F, e.x, e.y, "blood", true);
-    const items = given || I.enemyDrop(SX.game.rng, e, SX.game.lootCtx(e.floor), crit);
+    const items = given || (A.mine() ? I.enemyDrop(SX.game.rng, e, SX.game.lootCtx(e.floor), crit) : []);
     const tx = SX.clamp(Math.floor(e.x), 0, F.W - 1), ty = SX.clamp(Math.floor(e.y), 0, F.H - 1);
     const p = SX.map.addProp(F, "corpse", tx, ty, {
       v: e.type === "zombie" ? 5 : (e.spec.top.length + tx) % 4,
@@ -3445,6 +3917,7 @@
         body: "e" + e.nid
       });
     }
+    A.persDied(F, e, by);
     if (SX.coop) SX.coop.enemyDied(e, ang, byEnemy, crit, by, items);
     if (e.type === "zombie" && Math.random() < .5) SX.audio.play("groan", {
       x: e.x,
@@ -3459,12 +3932,13 @@
   const slots = new Map;
   let slotT = 0;
   const wantsSlot = (e, T) => e.alive && e.ai === "chase" && e.wantT === T;
+  const lowSlot = e => e.pers === "coward" && !(e.cornerT > 0) && !!PRS(e);
   const holdsSlot = (e, T) => e.alive && e.slotFor === T && (wantsSlot(e, T) || A.clock - (e.slotSeen == null ? -99 : e.slotSeen) < 1.5);
   function slotScore(e, T) {
     const d = Math.hypot(T.x - e.x, T.y - e.y);
     return d - (A.clock - (e.hurtAt == null ? -99 : e.hurtAt) < 3 ? 8 : 0) - (e.boss ? 3 : 0);
   }
-  const urgent = (e, T) => A.clock - (e.hurtAt == null ? -99 : e.hurtAt) < 3 || Math.hypot(T.x - e.x, T.y - e.y) < 3.5;
+  const urgent = (e, T) => A.clock - (e.hurtAt == null ? -99 : e.hurtAt) < 3 || Math.hypot(T.x - e.x, T.y - e.y) < 3.5 || e.rageT > 0 || e.cornerT > 0 || e.pushT > 0;
   function reslot() {
     const by = new Map;
     for (const e of A.enemies) if (e.alive && e.ai === "chase" && e.wantT) {
@@ -3478,11 +3952,25 @@
     }
     for (const [T, list] of by) {
       const old = slots.get(T) || new Set, sc = (u, v) => slotScore(u, T) - slotScore(v, T);
-      const next = [ ...old ].filter(e => holdsSlot(e, T)).sort(sc).slice(0, A.ATTACK_MAX);
-      for (const w of list.filter(e => !next.includes(e)).sort(sc)) {
+      const sl = (u, v) => (lowSlot(u) ? 1 : 0) - (lowSlot(v) ? 1 : 0) || sc(u, v);
+      const next = [ ...old ].filter(e => holdsSlot(e, T)).sort(sl).slice(0, A.ATTACK_MAX);
+      for (const w of list.filter(e => !next.includes(e)).sort(sl)) {
         if (next.length < A.ATTACK_MAX) {
           next.push(w);
           continue;
+        }
+        if (lowSlot(w)) continue;
+        {
+          let j = -1;
+          for (let i = next.length - 1; i >= 0; i--) if (lowSlot(next[i])) {
+            j = i;
+            break;
+          }
+          if (j >= 0) {
+            next.splice(j, 1);
+            next.push(w);
+            continue;
+          }
         }
         if (!urgent(w, T)) continue;
         for (let i = next.length - 1; i >= 0; i--) if (!urgent(next[i], T)) {
@@ -3509,6 +3997,11 @@
       return true;
     }
     for (const q of s) if (!holdsSlot(q, T)) s.delete(q);
+    if (s.size < A.ATTACK_MAX && lowSlot(e)) {
+      let need = 0;
+      for (const q of A.enemies) if (q !== e && !s.has(q) && wantsSlot(q, T) && !lowSlot(q)) need++;
+      if (s.size + need >= A.ATTACK_MAX) return false;
+    }
     if (s.size < A.ATTACK_MAX) {
       s.add(e);
       slotIn(e);
@@ -3521,7 +4014,10 @@
   function slotIn(e) {
     if (!e.spar && !(A.clock - (e.hurtAt == null ? -99 : e.hurtAt) < 3)) e.cool = Math.max(e.cool || 0, 1);
   }
-  A.resetSlots = () => slots.clear();
+  A.resetSlots = () => {
+    slots.clear();
+    A._nzMem = [];
+  };
   A.slotHolders = T => {
     T = T || playerTarget();
     return [ ...slots.get(T) || [] ].filter(e => holdsSlot(e, T));
@@ -3560,7 +4056,7 @@
     e.susW = 0;
     e.susFail = 0;
     e.susMark = 0;
-    e.susT = (A.SUS_T[0] + Math.random() * (A.SUS_T[1] - A.SUS_T[0])) * (e.boss || e.named ? A.SUS_BOSS : 1);
+    e.susT = (A.SUS_T[0] + Math.random() * (A.SUS_T[1] - A.SUS_T[0])) * (e.boss || e.named ? A.SUS_BOSS : 1) * (PRS(e) ? PRS(e).sus : 1);
     if (quiet) return;
     const b0 = e.barkT;
     if (e.type === "scav") barkMaybe(e, [ "어디 갔어?", "숨었냐?", "거기 있는 거 안다" ], .7);
@@ -3575,6 +4071,609 @@
     }
     return null;
   }
+  const NST = {
+    hold: 1,
+    fallback: 1,
+    flee: 1,
+    loot: 1
+  };
+  A.PST = [ "", "hold", "fallback", "flee", "loot" ];
+  const KEEP0 = [ 4.5, 9, 2.4 ];
+  const hpOf = e => Math.max(e.hpMax || 0, e.hp0 || 0, 1);
+  const sinceHurt = e => e.pzHit == null || e.pzHit > A.clock ? 99 : A.clock - e.pzHit;
+  const lastMag = e => !!e.gunIt && !e.dry && (e.res | 0) <= 0;
+  const medOf = m => {
+    const d = m && (I.def(m.name) || m);
+    return d && ((d.heal | 0) > 0 || (d.hot | 0) > 0) ? d : null;
+  };
+  const hasMed = e => !!(e.meds && e.meds.some(medOf));
+  const spotFor = (F, e, ax, ay, lo, hi, mode, th) => SX.tac && SX.tac.enemySpot ? SX.tac.enemySpot(F, e, ax, ay, lo, hi, mode, th) : null;
+  function allies(e, r, cap) {
+    let n = 0;
+    for (const q of A.enemies) if (q !== e && q.alive && q.type === "scav" && q.floor === e.floor && !q.dormant && (q.x - e.x) ** 2 + (q.y - e.y) ** 2 < r * r && ++n >= cap) break;
+    return n;
+  }
+  function morInit(e, PZ) {
+    let m = PZ.m0 + (e.vest ? 10 : 0) + (e.helmet ? 5 : 0) + (e.meds && e.meds.length ? 5 : 0);
+    const g = e.gunIt, mags = g && g.magSize ? ((g.ammo | 0) + (e.res | 0)) / g.magSize : e.armed && !e.dry ? (e.boss || e.named ? 4 : Math.max(1, Math.min(4, e.tier | 0 || 2))) + 1 : 0;
+    if (mags > 2) m += 5;
+    for (const q of A.enemies) if (q !== e && q.alive && (q.boss || q.named && q.type === "scav") && q.floor === e.floor && Math.hypot(q.x - e.x, q.y - e.y) < 12) {
+      m += 15;
+      break;
+    }
+    e.mor0 = e.mor = SX.clamp(m, 0, 100);
+  }
+  A.moraleAdd = function(e, d) {
+    if (!e || !A.mine()) return;
+    const PZ = PRS(e);
+    if (!PZ) return;
+    if (e.mor == null) morInit(e, PZ);
+    e.mor = SX.clamp(e.mor + d, 0, 100);
+  };
+  function stIn(e, st) {
+    e.ai = st;
+    e.stAt = A.clock;
+    e.path = null;
+    e.noPathN = 0;
+    e.calmT = 0;
+    e.susT = 0;
+    e.susP = null;
+    e.lureT = 0;
+    e.slotFor = null;
+    e.wantT = null;
+    e.waiting = false;
+    e.reactT = 0;
+  }
+  function stOut(e, st) {
+    e.ai = st;
+    e.stAt = null;
+    e.calmT = 0;
+    e.path = null;
+    e.noPathN = 0;
+  }
+  function out(e, see) {
+    stOut(e, see ? "search" : "alert");
+    e.susT = 0;
+    if (!(e.lureT > 0)) {
+      e.lureX = e.thX != null ? e.thX : e.x;
+      e.lureY = e.thY != null ? e.thY : e.y;
+      e.lureT = 3;
+    }
+    if (e.seenX == null) {
+      e.seenX = e.lureX;
+      e.seenY = e.lureY;
+    }
+  }
+  function goHold(F, e, x, y, lx, ly, t) {
+    stIn(e, "hold");
+    e.holdX = x;
+    e.holdY = y;
+    e.lookX = lx;
+    e.lookY = ly;
+    e.holdT = t;
+    e.holdR = e.melee2 ? 6 : Math.min(26, A.efire(e.gunIt || I.def(e.gun)).range * .9);
+  }
+  function goFallback(F, e, th) {
+    stIn(e, "fallback");
+    e.fbAt = A.clock;
+    e.fbT = 0;
+    e.stuckT = 0;
+    if (th) {
+      e.thX = th.x;
+      e.thY = th.y;
+    } else if (e.thX == null) {
+      e.thX = e.x;
+      e.thY = e.y;
+    }
+    const s = spotFor(F, e, e.x, e.y, 2, 8, "hide", {
+      x: e.thX,
+      y: e.thY
+    });
+    e.covX = s ? s[0] : null;
+    e.covY = s ? s[1] : null;
+    barkMaybe(e, [ "물러난다!", "엄폐한다!" ], 1);
+  }
+  function goFlee(F, e, th) {
+    stIn(e, "flee");
+    e.flAt = A.clock;
+    e.stuckT = 0;
+    e.reT = 2;
+    if (th) {
+      e.thX = th.x;
+      e.thY = th.y;
+    } else if (e.thX == null) {
+      e.thX = e.x;
+      e.thY = e.y;
+    }
+    const s = spotFor(F, e, e.thX, e.thY, 12, 18, "run", {
+      x: e.thX,
+      y: e.thY
+    });
+    e.covX = s ? s[0] : null;
+    e.covY = s ? s[1] : null;
+    e.barkT = 0;
+    barkMaybe(e, [ "도망쳐!", "못 버텨, 빠져!" ], 1);
+    for (const q of A.enemies) {
+      if (q === e || !q.alive || q.floor !== e.floor || !PRS(q) || (q.x - e.x) ** 2 + (q.y - e.y) ** 2 >= 64) continue;
+      const d = q.pers === "coward" ? -20 : q.pers === "rush" ? 0 : -10;
+      if (d) A.moraleAdd(q, d);
+    }
+  }
+  function goLoot(e, c) {
+    stIn(e, "loot");
+    e.lootP = c;
+    e.lootT = 3 + Math.random() * 3;
+    e.lootB = false;
+  }
+  function corpseNear(F, e, r) {
+    let best = null, bd = r * r;
+    for (const c of F.props || []) {
+      if (!c || c.kind !== "corpse" || e.lootSeen && e.lootSeen.includes(c)) continue;
+      const cx = (c.px != null ? c.px : c.x) + .5, cy = (c.py != null ? c.py : c.y) + .5, d = (cx - e.x) ** 2 + (cy - e.y) ** 2;
+      if (d < bd && SX.light.los(F, e.x, e.y - .4, cx, cy - .2)) {
+        bd = d;
+        best = c;
+      }
+    }
+    return best;
+  }
+  function noMed(e) {
+    if (e.noMed) return;
+    e.noMed = true;
+    A.moraleAdd(e, -15);
+    A.efx(e, "shout", {
+      range: 16,
+      vol: .6
+    }, "약 없어!");
+  }
+  function healStart(e) {
+    const m = e.meds.find(medOf);
+    if (!m) return;
+    e.healIt = m;
+    e.healT = medOf(m).cast || 3;
+    A.efx(e, "bandage", {
+      range: 10,
+      vol: .5
+    }, "치료 중!");
+  }
+  function healStep(F, e, dt) {
+    e.healT -= dt;
+    if (e.healT > 0) return;
+    const m = e.healIt, i = e.meds && m ? e.meds.indexOf(m) : -1;
+    e.healT = 0;
+    e.healIt = null;
+    if (i < 0) return;
+    e.meds.splice(i, 1);
+    const d = medOf(m) || {}, hm = hpOf(e);
+    if (d.heal) e.hp = Math.min(hm, e.hp + d.heal);
+    if (d.hot) {
+      e.hotT = d.dur || 6;
+      e.hotR = d.hot / e.hotT;
+    }
+    A.efx(e, "heal", {
+      range: 10,
+      vol: .5
+    });
+  }
+  function tacReload(e) {
+    const g = e.gunIt;
+    if (!g || e.dry || !(g.magSize > 0) || (g.ammo | 0) >= g.magSize * .6 || (e.res | 0) <= 0 || e.trlAt > A.clock - 3) return;
+    const n = Math.min(g.magSize - (g.ammo | 0), e.res | 0);
+    e.res -= n;
+    g.ammo = (g.ammo | 0) + n;
+    e.trlAt = A.clock;
+    e.cool = Math.max(e.cool || 0, g.reload || 1.5);
+    e.burst = 0;
+    A.efx(e, "reload", {
+      range: 14,
+      vol: .55
+    }, "장전!");
+  }
+  function chaseIn(e, PZ) {
+    e.cool = Math.max(e.cool || 0, .4 + Math.random() * .3);
+    e.firstB = true;
+    e.zeroN = 0;
+    e.zx = null;
+    e.lootRolled = false;
+    if (e.mor == null) morInit(e, PZ);
+    if (!(e.aloneAt > A.clock - 30) && !allies(e, 10, 1)) {
+      e.aloneAt = A.clock;
+      A.moraleAdd(e, -10);
+    }
+  }
+  function aimAdj(e, Tg) {
+    const near = e.zx != null && Math.hypot(Tg.x - e.zx, Tg.y - e.zy) < 1.5;
+    e.zeroN = near ? Math.min(5, (e.zeroN | 0) + 1) : 0;
+    e.zx = Tg.x;
+    e.zy = Tg.y;
+    return (e.firstB ? -.1 : 0) + .02 * e.zeroN;
+  }
+  function keepOf(e, PZ) {
+    if (!PZ) return KEEP0;
+    if (e.rageT > 0 || e.pers === "rush" && (lastMag(e) || e.dry)) return [ 1, 2.5, 3.6 ];
+    if (e.kpG !== e.gun) {
+      e.kpG = e.gun;
+      e.kpR = A.efire(I.def(e.gun)).range;
+    }
+    const k = PZ.keep, hi = Math.min(k[1], (e.kpR || 22) - 1), lo = Math.min(k[0], hi - 2);
+    return e.pushT > 0 ? [ lo * .5, hi * .6, 3 ] : [ lo, hi, 2.4 ];
+  }
+  function persTick(F, e, dt, PZ, sees, Tg, P, dist) {
+    if (e.mor == null) morInit(e, PZ);
+    if (e.ptT == null) e.ptT = Math.random() * .25;
+    e.ptAcc = (e.ptAcc || 0) + dt;
+    e.ptT -= dt;
+    if (e.ptT > 0) return;
+    const s = Math.min(e.ptAcc, 1);
+    e.ptAcc = 0;
+    e.ptT += .25;
+    if (e.ptT <= 0) e.ptT = .25;
+    e.ptN = (e.ptN | 0) + 1;
+    const now = A.clock, hm = hpOf(e), hp = e.hp / hm, hurt = sinceHurt(e), ns = NST[e.ai];
+    if (e.hotT > 0) {
+      const k = Math.min(s, e.hotT);
+      e.hp = Math.min(hm, e.hp + (e.hotR || 0) * k);
+      e.hotT -= k;
+    }
+    if (e.rageT > 0) e.rageT -= s;
+    if (e.cornerT > 0) e.cornerT -= s;
+    if (e.pushT > 0) e.pushT -= s;
+    if (e.ai === "chase") e.fightAt = now;
+    if (!sees && hurt > 3 && e.ai !== "chase") {
+      const cap = ns ? Math.max(e.mor0, PZ.fb + 15) : e.mor0;
+      if (e.mor < cap) e.mor = Math.min(cap, e.mor + 2 * s);
+    }
+    if (e.ai !== "wander") {
+      if ((e.alyT = (e.alyT || 0) - s) <= 0) {
+        e.alyT = 1;
+        e.alyN = allies(e, 6, 3);
+      }
+      if (e.alyN > 2) e.mor = Math.min(100, e.mor + s);
+    } else e.alyN = 0;
+    if (hp < .3 && !hasMed(e)) noMed(e);
+    if (!(e.healT > 0) && hp < .5 && !sees && hurt > 3 && e.ai !== "flee") {
+      if (hasMed(e)) healStart(e); else noMed(e);
+    }
+    if (e.chk && now - e.chk.t > 2 && e.ai === "wander") e.chk = null; else if (e.chk && now - e.chk.t > 20) {
+      const c = e.chk;
+      e.chk = null;
+      if ((c.re | 0) < 1 && c.f === F.idx) A.noise(F, c.x, c.y, 20, false, 0, true, {
+        re: (c.re | 0) + 1
+      });
+    }
+    if (e.rageT > 0 || e.cornerT > 0) return;
+    const th = sees && Tg ? Tg : null;
+    if (e.ai === "chase") {
+      if (Tg && Tg.foe) return;
+      if (e.mor < PZ.fl) goFlee(F, e, Tg); else if (e.mor < PZ.fb || hp < .4 && !(e.fbCD > now)) {
+        e.fbCD = now + 10;
+        goFallback(F, e, Tg);
+      } else if ((lastMag(e) || e.dry) && !e.lmDone) {
+        if (e.pers === "coward") {
+          e.lmDone = true;
+          goFlee(F, e, Tg);
+        } else if (e.pers === "looter") {
+          const c = corpseNear(F, e, 14);
+          if (c) {
+            e.lmDone = true;
+            goLoot(e, c);
+          }
+        }
+      }
+    } else if (e.ai === "fallback") {
+      if (e.mor < PZ.fl) goFlee(F, e, th); else if (e.mor >= PZ.fb + 15 && (hp >= .4 || !hasMed(e)) && !(e.healT > 0)) {
+        if (sees) out(e, true); else goHold(F, e, e.x, e.y, e.thX, e.thY, 10 + Math.random() * 10);
+      } else if (e.fbT >= 30) goHold(F, e, e.x, e.y, e.thX, e.thY, 10 + Math.random() * 10);
+    } else if (e.ai === "flee") {
+      if (Math.min(now - e.flAt, hurt) >= 30 && e.mor >= PZ.fb) goHold(F, e, e.x, e.y, e.thX, e.thY, 15 + Math.random() * 10); else if (e.stuckT > 1.5 && sees && dist < 6) {
+        e.cornerT = 6;
+        e.stuckT = 0;
+        out(e, true);
+        e.barkT = 0;
+        barkMaybe(e, [ "막혔다… 덤벼!" ], 1);
+      }
+    } else if (!ns) {
+      if (e.lateT > 0 && (e.lateT -= s) <= 0 && e.lateX != null) {
+        e.lureX = e.lateX;
+        e.lureY = e.lateY;
+        e.lureT = 6 + Math.random() * 3;
+      }
+      if (e.ai === "wander" && (e.lootK = (e.lootK || 0) - s) <= 0) {
+        e.lootK = 3;
+        let go = e.pers === "looter";
+        if (!go && !e.lootRolled && e.fightAt != null && now - e.fightAt > 20) {
+          e.lootRolled = true;
+          go = Math.random() < .3;
+        }
+        if (go) {
+          const c = corpseNear(F, e, e.pers === "looter" ? 14 : 10);
+          if (c) goLoot(e, c);
+        }
+      }
+    }
+  }
+  function stateNew(F, e, dt, PZ, sees, Tg, P, dist) {
+    if (e.stAt == null || e.stAt > A.clock) {
+      out(e, sees);
+      return;
+    }
+    const live = sees && (Tg.foe || P.alive), hit = e.pzHit != null && e.pzHit >= e.stAt && e.pzHit <= A.clock;
+    if (live) {
+      e.seenX = Tg.x;
+      e.seenY = Tg.y;
+      e.thX = Tg.x;
+      e.thY = Tg.y;
+    }
+    if (e.ai === "hold") {
+      e.holdT -= dt;
+      if (hit || live && dist < (e.holdR || 12)) out(e, live); else if (e.holdT <= 0) {
+        e.seenX = e.lookX != null ? e.lookX : e.x;
+        e.seenY = e.lookY != null ? e.lookY : e.y;
+        e.stAt = null;
+        A.suspect(e, true);
+      }
+    } else if (e.ai === "fallback") {
+      if (!live) e.fbT = (e.fbT || 0) + dt;
+    } else if (e.ai === "loot") {
+      if (live || hit) out(e, live); else if (e.lureT > 0) stOut(e, "alert");
+    }
+  }
+  function moveNew(F, e, dt, PZ, Tg, dx, dy, dist, sees) {
+    const look = (x, y, k) => {
+      e.face = SX.lerp(e.face, e.face + SX.angDiff(e.face, Math.atan2(y - e.y, x - e.x)), Math.min(1, dt * (k || 6)));
+    };
+    const at = (x, y, r) => x == null || Math.hypot(x - e.x, y - e.y) <= r || (e.noPathN | 0) >= 3;
+    if (e.ai === "hold") {
+      if (!at(e.holdX, e.holdY, .6)) steer(F, e, e.holdX, e.holdY, 2.6, dt); else if (sees) look(Tg.x, Tg.y); else if (e.lookX != null) look(e.lookX, e.lookY, 3);
+      return;
+    }
+    if (e.ai === "loot") {
+      const c = e.lootP, cx = c ? (c.px != null ? c.px : c.x) + .5 : 0, cy = c ? (c.py != null ? c.py : c.y) + .5 : 0;
+      if (c && (e.noPathN | 0) < 3 && Math.hypot(cx - e.x, cy - e.y) > .9) {
+        steer(F, e, cx, cy, 2.2, dt);
+        return;
+      }
+      if (c && (e.noPathN | 0) < 3) {
+        if (!e.lootB) {
+          e.lootB = true;
+          A.efx(e, null, null, SX.rnd.pick([ "뭐 좀 있나…", "쓸 만한 거 없나" ]), "#d8d0b0");
+        }
+        e.scan = (e.scan || 0) + dt * 2.4;
+        e.face += Math.sin(e.scan) * dt * 1.2;
+        if ((e.lootT -= dt) > 0) return;
+      }
+      if (c) {
+        (e.lootSeen = e.lootSeen || []).push(c);
+        if (e.lootSeen.length > 8) e.lootSeen.shift();
+      }
+      e.lootP = null;
+      stOut(e, "wander");
+      e.wanderT = 0;
+      return;
+    }
+    const fl = e.ai === "flee";
+    if (!at(e.covX, e.covY, .6)) {
+      const ox = e.x, oy = e.y;
+      e.sprinting = fl;
+      steer(F, e, e.covX, e.covY, fl ? 3.6 : e.hp / hpOf(e) < .4 ? 3.4 : 2.8, dt);
+      e.stuckT = Math.hypot(e.x - ox, e.y - oy) < dt * .4 ? (e.stuckT || 0) + dt : 0;
+      const mc = e.mvChk;
+      if (!mc || mc[3] !== e.stAt || A.clock - mc[2] >= 1 || A.clock < mc[2]) {
+        const stuck = mc && mc[3] === e.stAt && A.clock >= mc[2] && (Math.hypot(e.x - mc[0], e.y - mc[1]) < .5 || e.noPathN > 0);
+        e.mvChk = [ e.x, e.y, A.clock, e.stAt ];
+        if (stuck && e.covX != null) {
+          const th = e.thX != null ? {
+            x: e.thX,
+            y: e.thY
+          } : null;
+          const sp = fl ? spotFor(F, e, e.thX != null ? e.thX : e.x, e.thX != null ? e.thY : e.y, 12, 18, "run", th) : spotFor(F, e, e.x, e.y, 2, 8, "hide", th);
+          if (sp && Math.hypot(sp[0] - e.covX, sp[1] - e.covY) > 1) {
+            e.covX = sp[0];
+            e.covY = sp[1];
+            e.path = null;
+            e.noPathN = 0;
+          }
+        }
+      }
+      return;
+    }
+    if (fl && e.thX != null && Math.hypot(e.thX - e.x, e.thY - e.y) < 12) {
+      if ((e.reT = (e.reT || 0) - dt) <= 0) {
+        e.reT = 2;
+        const s = spotFor(F, e, e.thX, e.thY, 12, 18, "run", {
+          x: e.thX,
+          y: e.thY
+        });
+        if (s && Math.hypot(s[0] - e.x, s[1] - e.y) > 1.5) {
+          e.covX = s[0];
+          e.covY = s[1];
+          e.path = null;
+          e.noPathN = 0;
+        } else e.stuckT = (e.stuckT || 0) + 2;
+      }
+    } else if (!fl) tacReload(e);
+    if (e.thX != null) look(e.thX, e.thY, 4);
+  }
+  A.persHurt = function(F, e, dmg, by) {
+    if (!A.mine()) return;
+    const PZ = PRS(e);
+    if (!PZ) return;
+    A.moraleAdd(e, -(dmg / hpOf(e)) * 40);
+    e.pzHit = A.clock;
+    if (e.healT > 0) {
+      e.healT = 0;
+      e.healIt = null;
+    }
+    if (by && by.x != null) {
+      e.thX = by.x;
+      e.thY = by.y;
+    }
+    if (e.ai === "fallback" && by && by.x != null && !(e.fbCov > A.clock - 1)) {
+      e.fbCov = A.clock;
+      const s = spotFor(F, e, e.x, e.y, 2, 8, "hide", by);
+      if (s) {
+        e.covX = s[0];
+        e.covY = s[1];
+        e.path = null;
+        e.noPathN = 0;
+      }
+    }
+  };
+  A.persDied = function(F, e, by) {
+    if (!A.mine() || e.type !== "scav") return;
+    if (e.chk && A.clock - e.chk.t < 20 && e.chk.f === F.idx && (e.chk.re | 0) < 1) {
+      const c = e.chk;
+      e.chk = null;
+      A.noise(F, c.x, c.y, 20, false, 0, true, {
+        re: (c.re | 0) + 1
+      });
+    }
+    const boss = e.boss || e.named, th = by && by.x != null ? {
+      x: by.x,
+      y: by.y
+    } : {
+      x: e.x,
+      y: e.y
+    };
+    let said = 0, saidR = 0;
+    for (const q of A.enemies) {
+      if (q === e || !q.alive || q.floor !== e.floor || !PRS(q)) continue;
+      const d = Math.hypot(q.x - e.x, q.y - e.y);
+      if (boss && (q.escort || q.guard || q.patrol && q.patrol.lead === e || d < 16)) {
+        A.moraleAdd(q, -40);
+        if (q.ai === "fallback" || q.ai === "flee") continue;
+        const talk = q.pers !== "rush" && said++ < 2;
+        if (q.pers === "rush") {
+          q.rageT = 20;
+          if (q.ai !== "chase") {
+            stOut(q, "alert");
+            q.lureX = th.x;
+            q.lureY = th.y;
+            q.lureT = 8;
+          }
+          if (!saidR++) {
+            q.barkT = 0;
+            barkMaybe(q, [ "두목 원수 갚는다!" ], 1);
+          }
+          continue;
+        }
+        if (talk) {
+          q.barkT = 0;
+          barkMaybe(q, [ "두목이 죽었다!" ], 1);
+        }
+        if (q.pers === "ambush" || q.pers === "hunter") {
+          const s = spotFor(F, q, q.x, q.y, 2, 8, "hide", th);
+          goHold(F, q, s ? s[0] : q.x, s ? s[1] : q.y, th.x, th.y, 20 + Math.random() * 20);
+        } else if (q.pers === "supp") goFallback(F, q, th); else goFlee(F, q, th);
+      } else if (d < 12) A.moraleAdd(q, SX.light.los(F, q.x, q.y - .4, e.x, e.y - .4) ? -25 : -15);
+    }
+  };
+  const CUE = {
+    rl: [ "장전한다! 밀어!" ],
+    dry: [ "총알 떨어졌다! 밀어!" ],
+    heal: [ "치료한다! 밀어!" ]
+  };
+  function cueHear(F, x, y, radius, o) {
+    const SP = SX.sndProp;
+    let said = 0;
+    for (const e of A.enemies) {
+      if (!e.alive || e.floor !== F.idx || e.ai === "wander" || !PRS(e)) continue;
+      if (Math.hypot(e.x - x, e.y - y) > radius) continue;
+      if (SP && SP.hears && !SP.hears(F, x, y, e.x, e.y, radius, "item")) continue;
+      if (e.cueAt != null && e.cueAt <= A.clock && A.clock - e.cueAt < 1.5) continue;
+      e.cueAt = A.clock;
+      A.moraleAdd(e, 10);
+      if ((e.pers === "rush" || e.pers === "hunter") && e.ai !== "flee" && e.ai !== "fallback") {
+        e.pushT = 4;
+        e.seenX = x;
+        e.seenY = y;
+        if (e.ai !== "chase") {
+          if (NST[e.ai]) stOut(e, "alert");
+          e.lureX = x;
+          e.lureY = y;
+          e.lureT = Math.max(e.lureT || 0, 4);
+          if (e.ai !== "search") e.ai = "alert";
+        }
+        if (said++ < 2 && CUE[o.w]) {
+          e.barkT = 0;
+          barkMaybe(e, CUE[o.w], 1);
+        }
+      }
+    }
+  }
+  function persHear(F, x, y, radius, quiet, gunny, re, LS) {
+    LS.sort((a, b) => a.d - b.d);
+    const come = [];
+    for (const L of LS) {
+      const e = L.e, PZ = PRS(e);
+      if (e.ai === "fallback" || e.ai === "flee") continue;
+      if (e.ai === "hold") {
+        e.lookX = L.lx;
+        e.lookY = L.ly;
+        continue;
+      }
+      if (e.ai === "loot") {
+        come.push(L);
+        continue;
+      }
+      if (e.pers === "coward") {
+        if (gunny && L.d <= radius / 2) goFallback(F, e, {
+          x,
+          y
+        }); else turn(e, x, y);
+        continue;
+      }
+      if (!gunny || Math.random() < (L.d <= radius / 2 ? PZ.pN : PZ.pF)) come.push(L); else turn(e, x, y);
+    }
+    const nConf = come.length >= 3 ? 2 : 1;
+    let conf = 0;
+    come.forEach((L, k) => {
+      const e = L.e;
+      if (k >= 4) {
+        turn(e, x, y);
+        return;
+      }
+      if (!gunny || e.ai === "loot") {
+        lureOld(e, L.lx, L.ly, radius, quiet);
+        return;
+      }
+      if (e.pers === "looter") {
+        e.lateT = 10 + Math.random() * 10;
+        e.lateX = L.lx;
+        e.lateY = L.ly;
+        return;
+      }
+      if (conf < nConf) {
+        conf++;
+        lureOld(e, L.lx, L.ly, radius, quiet);
+        e.chk = {
+          x,
+          y,
+          f: F.idx,
+          t: A.clock,
+          re
+        };
+        if (Math.random() < .5) barkMaybe(e, [ "내가 확인한다", "가 본다" ], 1);
+        return;
+      }
+      if (e.pers === "ambush" || e.pers === "supp") {
+        const am = e.pers === "ambush", s = spotFor(F, e, L.lx, L.ly, am ? 6 : 11, am ? 10 : 16, "watch");
+        if (s) {
+          goHold(F, e, s[0], s[1], L.lx, L.ly, am ? 20 + Math.random() * 20 : 15 + Math.random() * 10);
+          return;
+        }
+      }
+      lureOld(e, L.lx, L.ly, radius, quiet);
+    });
+  }
+  function turn(e, x, y) {
+    if (e.ai === "wander" && !(e.lureT > 0)) {
+      e.face = Math.atan2(y - e.y, x - e.x);
+      e.wanderT = Math.max(e.wanderT || 0, 1.5);
+      e.wx = 0;
+      e.wy = 0;
+    }
+  }
   function brain(F, e, dt, env) {
     if (e.throwT > 0) e.throwT -= dt;
     if (SX.chem && SX.chem.held(e)) return;
@@ -3582,7 +4681,7 @@
     const night = env.night && !(SX.wx && SX.wx.flashOut(F, e.x, e.y)), V = A.VARIANTS[e.variant] || NOV;
     e.laser = false;
     const range = (e.melee2 ? 16 : 22) * (e.ai === "chase" ? 1.25 : 1) * (night ? V.night || .62 : 1) * (SX.bdev && SX.bdev.seeK ? SX.bdev.seeK(F) : 1);
-    const zEye = e.type === "zombie", cut = zEye ? A.EYE_Z : e.ai === "alert" || e.ai === "search" ? A.EYE_ALERT : A.EYE_H, near = zEye ? A.NEAR_Z : A.NEAR_H;
+    const zEye = e.type === "zombie", cut = zEye ? A.EYE_Z : e.ai === "alert" || e.ai === "search" || NST[e.ai] ? A.EYE_ALERT : A.EYE_H, near = zEye ? A.NEAR_Z : A.NEAR_H;
     let P = e.pT && e.pT.alive && e.pT.floor === e.floor ? e.pT : playerTarget();
     let pd = P.floor === e.floor ? Math.hypot(P.x - e.x, P.y - e.y) : 1e9;
     e.fsT -= dt;
@@ -3626,12 +4725,23 @@
     e.cool -= dt;
     e.barkT -= dt;
     if (e.lureT > 0) e.lureT -= dt;
-    if (sees && (Tg.foe || P.alive)) {
+    const PZ = A.mine() ? PRS(e) : null;
+    if (PZ) {
+      persTick(F, e, dt, PZ, sees, Tg, P, dist);
+      if (NST[e.ai]) stateNew(F, e, dt, PZ, sees, Tg, P, dist);
+    } else if (NST[e.ai]) {
+      e.ai = "search";
+      e.stAt = null;
+    }
+    if (PZ && NST[e.ai]) {} else if (sees && (Tg.foe || P.alive)) {
       if (e.ai !== "chase" && !Tg.foe) {
         if (e.type === "scav") barkMaybe(e, [ "저기다!", "누구냐!", "살아있는 놈이다!" ], .8); else barkMaybe(e, [ "으어어…" ], .6);
       }
       if (e.ai !== "chase" && !Tg.foe && SX.mis && SX.mis.spotted) SX.mis.spotted(e, P);
-      if (e.ai !== "chase") e.chaseAt = A.clock;
+      if (e.ai !== "chase") {
+        e.chaseAt = A.clock;
+        if (PZ) chaseIn(e, PZ);
+      }
       e.ai = "chase";
       e.calmT = 0;
       e.seenX = Tg.x;
@@ -3681,7 +4791,7 @@
     e.sprinting = false;
     e.wantT = e.ai === "chase" && !Tg.foe ? Tg : null;
     e.waiting = !!e.wantT && !hasSlot(e, e.wantT);
-    if (e.ai === "chase" && e.waiting) holdBack(F, e, Tg, dx, dy, dist, dt); else if (e.ai === "chase") {
+    if (PZ && e.healT > 0) healStep(F, e, dt); else if (PZ && NST[e.ai]) moveNew(F, e, dt, PZ, Tg, dx, dy, dist, sees); else if (e.ai === "chase" && e.waiting) holdBack(F, e, Tg, dx, dy, dist, dt); else if (e.ai === "chase") {
       if (e.melee2) {
         if (e.spar && e.windT != null) {
           e.face = Math.atan2(dy, dx);
@@ -3725,6 +4835,7 @@
           }
         }
       } else {
+        const KP = keepOf(e, PZ);
         if (V.keep) {
           const kp = A.sniperKeep(Tg);
           if (dist > kp[1]) steer(F, e, Tg.x, Tg.y, 2.2, dt); else {
@@ -3734,9 +4845,12 @@
               if (A.move(F, e, -dx / l * 1.9 * dt, -dy / l * 1.9 * dt)) e.walkT += dt * 2;
             }
           }
-        } else if (dist > 9) steer(F, e, Tg.x, Tg.y, 2.4, dt); else {
+        } else if (dist > KP[1] || PZ && e.pers === "coward" && !A.inViewBox(Tg, e, 0)) {
+          e.sprinting = KP[2] > 3;
+          steer(F, e, Tg.x, Tg.y, KP[2], dt);
+        } else {
           e.face = SX.lerp(e.face, e.face + SX.angDiff(e.face, Math.atan2(dy, dx)), Math.min(1, dt * 10));
-          if (dist < 4.5) {
+          if (dist < KP[0]) {
             const l = dist || 1;
             if (A.move(F, e, -dx / l * 1.5 * dt, -dy / l * 1.5 * dt)) e.walkT += dt * 2;
           } else if (Math.random() < dt * .6) {
@@ -3744,8 +4858,8 @@
             A.move(F, e, -dy / dist * s * .4, dx / dist * s * .4);
           }
         }
-        if (e.cool <= 0 && !(SX.raid.flood && SX.raid.wLvOf(e.floor) >= 4)) {
-          const gd = SX.items.def(e.gun), fp = EFIRE[gd && gd.cls || "pistol"] || EFIRE.pistol;
+        if (e.cool <= 0 && !(SX.raid.flood && SX.raid.wLvOf(e.floor) >= 4) && !(PZ && e.pers === "supp" && dist > 10 && lastMag(e)) && !(PZ && lowSlot(e) && dist < KP[0] - 3 && sinceHurt(e) > 3)) {
+          const gd = A.enemyKit(e) || SX.items.def(e.gun), fp = A.efire(gd);
           const see = SX.light.los(F, e.x, e.y - .1, Tg.x, Tg.y - .1) && A.bulletClear(F, e.x, e.y - .1, Tg.x, Tg.y - .1) && !(SX.tac && SX.tac.smokeBlocks(F, e.x, e.y - .55, Tg.x, Tg.y - .55)) && !propHid(F, e, Tg);
           if (see && dist < fp.range && A.inViewBox(Tg, e)) {
             if (e.variant === "sniper") {
@@ -3757,35 +4871,43 @@
               e.aimT = null;
             }
             e.burst = (e.burst || 0) + 1;
-            if (e.burst >= fp.burst) {
+            if (e.gunIt && A.mine()) e.gunIt.ammo = Math.max(0, (e.gunIt.ammo | 0) - 1);
+            const sv = !!PZ && (e.pers === "ambush" || e.pers === "hunter") && lastMag(e), aAdj = PZ ? aimAdj(e, Tg) : 0;
+            if (e.gunIt && e.gunIt.ammo <= 0) A.enemyReload(e, e.gunIt, fp); else if (e.burst >= (sv ? 1 : fp.burst)) {
               e.burst = 0;
-              e.cool = fp.cd * (1 + Math.random() * .5);
+              e.cool = fp.cd * (1 + Math.random() * .5) * (sv ? 1.8 : 1);
             } else e.cool = fp.gap;
-            const acc = Math.max(.28, .85 - dist * .03 + fp.acc);
-            const a = Math.atan2(Tg.y - e.y, Tg.x - e.x) + (Math.random() - .5) * (1 - acc) * .5;
+            if (PZ && e.burst === 0) e.firstB = false;
+            const acc0 = Math.max(.28, .85 - dist * .03 + fp.acc), acc = aAdj ? SX.clamp(acc0 + aAdj, .2, .98) : acc0;
+            const a = Math.atan2(Tg.y - e.y, Tg.x - e.x) + (Math.random() - .5) * (1 - acc) * .5 * ((SX.ammoSpec && SX.ammoSpec(gd ? gd.caliber : "9mm", A.enemyAmmo(e)) || {}).spr || 1);
             const mx = e.x + Math.cos(a) * .6, my = e.y - .55 + Math.sin(a) * .6;
             const aimD = Math.hypot(Tg.x - mx, Tg.y - .55 - my);
-            const angs = [], eat = A.enemyAmmo(e);
-            for (let k = 0; k < (fp.pellets || 1); k++) {
-              const pa = a + (fp.pellets ? (Math.random() - .5) * .22 : 0), dm = fp.dmg * (.85 + Math.random() * .3);
-              A.shoot(F, e, mx, my, pa, dm, null, {
-                range: fp.range + 6,
+            const angs = [], eat = A.enemyAmmo(e), ES = SX.ammoSpec && SX.ammoSpec(gd ? gd.caliber : "9mm", eat) || {}, dk = ES.dm || 1, elump = gd && gd.pellets && SX.ammoLump ? SX.ammoLump(gd.caliber, eat) : 0, np = elump ? 1 : gd && gd.pellets || 1, eend = ES.fire ? 1 : ES.blast ? 2 : 0, erg = ES.range ? Math.min(fp.range + 6, ES.range) : fp.range + 6;
+            for (let k = 0; k < np; k++) {
+              const lk = elump ? gd.pellets * SX.SLUG.k * elump : 1, pa = a + (np > 1 ? (Math.random() - .5) * .22 : 0), dm = (gd && gd.dmg || 10) * dk * lk;
+              A.shoot(F, e, mx, my, pa, dm, gd && gd.dmgHead ? gd.dmgHead * dk * lk : null, {
+                range: erg,
                 aimD,
                 vel: A.gunVel(gd),
                 cal: gd ? gd.caliber : "9mm",
-                at: eat
+                at: eat,
+                falloff: elump ? SX.SLUG.falloff : gd && gd.falloff || 0,
+                end: k === 0 ? eend : 0
               });
               angs.push(pa);
             }
-            const sup = !!(gd && gd.quiet) || (e.gunMods || []).some(n => n.indexOf("소음기") >= 0);
-            if (SX.coop) SX.coop.enemyShot(F, e, mx, my, angs, fp.range + 6, sup);
+            const sup = !!(gd && gd.quiet) || (e.gunMods || []).some(n => n.indexOf("소음기") >= 0), enm = (sup ? ES.sndQ || ES.snd : ES.snd) || 1;
+            if (SX.coop) SX.coop.enemyShot(F, e, mx, my, angs, erg, sup, {
+              nm: enm,
+              tc: eat === "tr" ? 1 : eat === "db" ? 2 : 0
+            });
             e.kick = 1;
             e.muzzleT = sup ? .03 : .06;
             SX.audio.play(A.gunSound(gd, sup), {
               x: e.x,
               y: e.y,
               f: e.floor,
-              range: sup ? 14 : 40,
+              range: (sup ? 14 : 40) * enm,
               vol: sup ? .7 : .8,
               verb: !!F.inside[F.i(Math.floor(e.x), Math.floor(e.y))]
             });
@@ -3804,14 +4926,14 @@
               life: .4,
               stick: "casing"
             });
-            for (const z of A.enemies) if (z.alive && z.type === "zombie" && z.floor === e.floor && (z.x - e.x) ** 2 + (z.y - e.y) ** 2 < (sup ? 49 : 324)) {
+            for (const z of A.enemies) if (z.alive && z.type === "zombie" && z.floor === e.floor && (z.x - e.x) ** 2 + (z.y - e.y) ** 2 < (sup ? 49 : 324) * enm * enm) {
               z.lureX = e.x;
               z.lureY = e.y;
               z.lureT = Math.max(z.lureT, 4);
             }
             if (Math.random() < .12 && !Tg.foe) barkMaybe(e, [ "엄폐해!", "장전 중!", "왼쪽으로 돌아!" ], 1);
-            if (!Tg.foe && Math.random() < .05 && dist > 5 && dist < 12 && !e.threw) {
-              e.threw = true;
+            if (!Tg.foe && Math.random() < .05 && dist > 5 && dist < 12 && (e.nadeN | 0) > 0 && A.mine()) {
+              e.nadeN--;
               e.throwT = .3;
               A.say(e, "수류탄!", "#ff9a6a");
               A.nades.push({
@@ -4264,6 +5386,10 @@
       }
       if (!e.alive) continue;
       const F = level.floors[e.floor];
+      if (e.bldT > 0 && F && A.mine()) {
+        bleedTick(F, e, dt);
+        if (!e.alive) continue;
+      }
       e.farTick = e.floor !== pf && !(occ && occ.has(e.floor));
       if (e.farTick) {
         e.slow = (e.slow || 0) + dt;
@@ -4294,9 +5420,9 @@
     let blocked = false;
     if (vn && dmg != null) {
       if (!t.vest || t.vest.name !== vn) t.vest = I.mk(vn);
-      if (!crit && t.vest.armor > 0) {
+      if (!crit && A.armorClsOf(t.vest) > 0) {
         const pen = A.penOf(cal, at), d0 = dmg;
-        dmg = A.armorHit(t.vest, dmg, pen, false);
+        dmg = A.armorHit(t.vest, dmg, pen, false, A.adOf(cal, at), mel || cal === "melee");
         blocked = dmg < d0 * .5;
         bare = false;
       }
@@ -4304,14 +5430,14 @@
     const hn = SX.hub && SX.hub.rangeHelm;
     if (hn && dmg != null) {
       if (!t.helm || t.helm.name !== hn) t.helm = I.mk(hn);
-      if (crit && t.helm.armor > 0) {
+      if (crit && A.armorClsOf(t.helm) > 0) {
         const pen = A.penOf(cal, at), d0 = dmg;
-        dmg = A.armorHit(t.helm, dmg, pen, true);
+        dmg = A.armorHit(t.helm, dmg, pen, true, A.adOf(cal, at), mel || cal === "melee");
         blocked = dmg < d0 * .5;
         bare = false;
       }
     } else t.helm = null;
-    if (bare && at && dmg != null) dmg *= A.fleshMul(at);
+    if (bare && at && dmg != null) dmg *= A.fleshMul(at, cal);
     if ((vn || hn) && dmg != null) t.armorAt = performance.now();
     t.hits++;
     t.hitT = .35;
@@ -4416,27 +5542,30 @@
   function bulletBody(F, b, hb) {
     if (b.vis) return true;
     const fr = b.from, fk = fr ? fr.kind : null, o = hb.o, head = hb.head, s = hb.s, km = b.km, ang = Math.atan2(b.vy, b.vx);
+    const eo = fk === "enemy" && b.falloff ? Math.max(.25, 1 - s / b.falloff) : 1, eh = (head ? fk === "enemy" && b.dmgHead ? b.dmgHead : b.dmg * 2 : b.dmg) * eo;
     const px = b.ox + b.ux * s, py = b.oy + b.uy * s;
     if (hb.w === "p") {
-      A.hurtPlayer(b.dmg * (head ? 2 : 1) * km, shotSrc(fr, head), head, ang, b.cal, "raider", {
+      if (fk === "enemy") A.moraleAdd(fr, 5);
+      A.hurtPlayer(eh * km, shotSrc(fr, head), head, ang, b.cal, "raider", {
         by: fr,
         r: s
       }, b.at);
       return true;
     }
     if (hb.w === "al") {
-      A.hurtAlly(F, o, b.dmg * (head ? 2 : 1) * km, ang);
+      A.hurtAlly(F, o, eh * km, ang);
       return true;
     }
     if (hb.w === "g" || hb.w === "ga") {
       let dmg = b.dmg;
       if (fk === "player" && b.falloff) dmg *= Math.max(.25, 1 - s / b.falloff);
       if (hb.w === "ga") {
-        SX.coop.hurtPeerAlly(o.pid, dmg * (head ? 2 : 1) * km, ang);
+        SX.coop.hurtPeerAlly(o.pid, (fk === "enemy" ? eh : dmg * (head ? 2 : 1)) * km, ang);
         return true;
       }
       if (fk === "enemy") {
-        SX.coop.hurtPeer(o.pid, dmg * (head ? 2 : 1) * km, shotSrc(fr, head), head, ang, false, b.cal, "raider", fr.nid, undefined, b.at);
+        A.moraleAdd(fr, 5);
+        SX.coop.hurtPeer(o.pid, eh * km, shotSrc(fr, head), head, ang, false, b.cal, "raider", fr.nid, undefined, b.at);
         return true;
       }
       SX.coop.hurtPeer(o.pid, (head && b.dmgHead ? b.dmgHead : dmg) * km, (SX.net && SX.net.name && SX.net.name() || "누군가") + " 의 총에 맞았습니다", head, ang, true, b.cal, null, null, {
@@ -4445,7 +5574,7 @@
       }, b.at);
       SX.ui && SX.ui.hitMarker(head);
       const cls = head ? o.hc | 0 : o.ac | 0;
-      if (b.at === "hp" || (b.np | 0) >= 2 || cls >= A.penOf(b.cal, b.at) || km * .3 < .2) return true;
+      if (b.at === "hp" || b.at === "db" || b.at === "fx" || (b.np | 0) >= 2 || cls >= A.penOf(b.cal, b.at) || km * .3 < .2) return true;
       b.km = km * .3;
       b.np = (b.np | 0) + 1;
       b.pvpOnly = true;
@@ -4462,14 +5591,12 @@
     let dmg = b.dmg * fo;
     if (me && SX.skills && !e.spar) SX.skills.gain("shoot", 1);
     if (crit && me && !e.spar && SX.game.state === "raid" && SX.game.stats) SX.game.stats.crit = (SX.game.stats.crit | 0) + 1;
-    if (!crit && e.hasArmor && b.cal) {
-      const pen = A.vestFactor(b.cal, b.at);
-      dmg *= pen;
-      if (pen < .7 && !e.armorHint) {
+    if (e.type === "scav") {
+      if (!crit && b.cal && !e.armorHint && A.vestTake(e.vest, b.cal, b.at) < .7) {
         e.armorHint = true;
         A.float(F.idx, e.x, e.y - 1.4, "방탄복!", "#9ad0ff");
       }
-    } else if (!crit && b.at) dmg *= A.fleshMul(b.at);
+    } else if (!crit && b.at) dmg *= A.fleshMul(b.at, b.cal);
     if (me) A.hitCtx = {
       k: "g",
       r: b.range,
@@ -4477,7 +5604,7 @@
       t: b.ct != null ? b.ct : A.clock,
       w: b.wn
     };
-    A.hitEnemy(F, e, (crit && b.dmgHead ? b.dmgHead * fo / 2.2 : dmg) * km, ang, fr, crit, b.at);
+    A.hitEnemy(F, e, (crit && b.dmgHead ? b.dmgHead * fo / 2.2 : dmg) * km, ang, fr, crit, b.at, undefined, b.cal);
     if (fk === "player") SX.ui && SX.ui.hitMarker(crit);
     SX.audio.play("hitFlesh", {
       x: px,
@@ -4491,7 +5618,10 @@
     for (let n = 0; n < 4; n++) {
       const hb = bodyOn(b, F, sa, sb);
       if (!hb) return false;
-      if (bulletBody(F, b, hb)) return true;
+      if (bulletBody(F, b, hb)) {
+        b.es = hb.s;
+        return true;
+      }
       sa = hb.s;
     }
     return false;
@@ -4517,7 +5647,7 @@
     }
     const m = A.bulletMat(F, ev.x, ev.y);
     if (!m) return false;
-    const pvp = m < 3 && pvpBullet(b), ap = pvp && b.at === "ap";
+    const pvp = m < 3 && pvpBullet(b), ap = pvp && (b.at === "ap" || b.at === "w" || b.at === "hma");
     if (m === 1) {
       const i = ev.y * F.W + ev.x, wb = F.winBroken || (F.winBroken = new Set);
       if (!wb.has(i)) {
@@ -4552,6 +5682,39 @@
     A.decal(F, px, py + .45, "hole");
     return true;
   }
+  function bulletEnd(F, b) {
+    const fk = b.from && b.from.kind;
+    if (!(b.from === A.player || fk === "enemy" && A.mine())) return;
+    const ux = b.ux || 0, uy = b.uy || 0, s = Math.max(0, (b.es != null ? b.es : Math.hypot(b.x - b.ox, b.y - b.oy)) - .15);
+    let x = b.ox + ux * s, y = b.oy + uy * s + .5;
+    for (let k = 0; k < 6 && F.blocked && F.blocked(x, y); k++) {
+      x -= ux * .2;
+      y -= uy * .2;
+    }
+    if (b.end === 1) {
+      SX.light.flash(F.idx, x, y, 3, [ 255, 150, 60 ], .3, 1.1);
+      if (SX.chem && SX.chem.molotov) SX.chem.molotov(F, x, y);
+    } else if (b.end === 2) {
+      const S = SX.ammoSpec && SX.ammoSpec(b.cal || "12게이지", b.at) || {};
+      const n = {
+        floor: F.idx,
+        x,
+        y,
+        z: 0,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        fuse: 0,
+        from: b.from,
+        dmg: Math.round(b.dmg * (S.bdm || .5)),
+        radius: S.blast || 1.2,
+        small: 1
+      };
+      A.nades.push(n);
+      if (SX.coop && SX.coop.nade) SX.coop.nade(n);
+    }
+  }
+  A.bulletEnd = bulletEnd;
   A.updateProjectiles = function(dt, level) {
     for (let i = A.bullets.length - 1; i >= 0; i--) {
       const b = A.bullets[i], F = level.floors[b.floor];
@@ -4607,6 +5770,7 @@
           }
           sa = ev.s;
           if (cellEv(F, b, ev)) {
+            b.es = ev.s;
             dead = true;
             break;
           }
@@ -4629,7 +5793,10 @@
           break;
         }
       }
-      if (dead) A.bullets.splice(i, 1);
+      if (dead) {
+        if (b.end && !b.vis) bulletEnd(F, b);
+        A.bullets.splice(i, 1);
+      }
     }
     for (let i = A.nades.length - 1; i >= 0; i--) {
       const n = A.nades[i], F = level.floors[n.floor];
@@ -4675,15 +5842,23 @@
     }
   };
   function explode(F, n) {
-    SX.audio.play("explode", {
+    const sm = !!n.small;
+    SX.audio.play("explode", sm ? {
+      x: n.x,
+      y: n.y,
+      f: F.idx,
+      range: 30,
+      vol: .55,
+      r: 1.2
+    } : {
       x: n.x,
       y: n.y,
       f: F.idx,
       range: 60
     });
-    SX.light.flash(F.idx, n.x, n.y, 9, [ 255, 230, 190 ], .35, 1.3);
-    smoke(F, n.x, n.y, 26, true);
-    for (let k = 0; k < 10; k++) {
+    SX.light.flash(F.idx, n.x, n.y, sm ? 4 : 9, [ 255, 230, 190 ], .35, 1.3);
+    smoke(F, n.x, n.y, sm ? 8 : 26, true);
+    for (let k = 0; k < (sm ? 5 : 10); k++) {
       const a = Math.random() * 6.28, v = 3 + Math.random() * 6;
       A.part({
         floor: F.idx,
@@ -4701,7 +5876,7 @@
     }
     A.decal(F, n.x, n.y + .2, "scorch", true);
     const p = A.player, pd = Math.hypot(p.x - n.x, p.y - n.y);
-    if (p.alive && p.floor === F.idx) SX.view.shake(Math.max(0, 8 - pd));
+    if (p.alive && p.floor === F.idx) SX.view.shake(Math.max(0, (sm ? 4 : 8) - pd));
     const hurtAt = (x, y) => {
       const d = Math.hypot(x - n.x, y - n.y);
       if (d > n.radius) return 0;
@@ -4711,7 +5886,7 @@
     const mateNade = !!(n.from && n.from.kind === "peer" && n.from.mate);
     if (p.alive && p.floor === F.idx && !mateNade && SX.game.state === "raid") {
       const d = hurtAt(p.x, p.y);
-      if (d > 0) A.hurtPlayer(d, "수류탄에 휘말렸습니다", false, Math.atan2(p.y - n.y, p.x - n.x), "blast", n.from && n.from.kind === "enemy" ? "raider" : "player", {
+      if (d > 0) A.hurtPlayer(d, sm ? "폭발탄에 휘말렸습니다" : "수류탄에 휘말렸습니다", false, Math.atan2(p.y - n.y, p.x - n.x), "blast", n.from && n.from.kind === "enemy" ? "raider" : "player", {
         by: n.from,
         nade: true,
         r: pd
@@ -4728,7 +5903,7 @@
       const d = hurtAt(e.x, e.y);
       if (d > 0) A.damageEnemy(F, e, d, Math.atan2(e.y - n.y, e.x - n.x), n.from, false);
     }
-    A.noise(F, n.x, n.y, 35, false, 0, true);
+    A.noise(F, n.x, n.y, sm ? 30 : 35, false, 0, true);
   }
   A.mercSpec = function(m) {
     const hex = n => "#" + (n >>> 0).toString(16).padStart(6, "0");
@@ -5132,9 +6307,14 @@
       e.melee2 = false;
       e.gun = def.gun;
       e.gunMods = A.rollGunMods(e.gun, 4, posSeed(F, e.x, e.y, 55), 2);
-      e.hasArmor = !!def.armor;
-      e.helmet = !!def.helmet;
       e.doorSkill = true;
+      A.enemyGear(e, {
+        tier: 4,
+        best: true,
+        vest: !!def.armor,
+        helmet: !!def.helmet,
+        keepLook: true
+      });
       e.spec = Object.assign({}, e.spec, def.look || {}, {
         key: "nb-" + def.id
       });
@@ -5148,9 +6328,14 @@
         g.melee2 = false;
         g.gun = SX.enemyGun(rng, Math.min(4, (building.diff || 2) + 1));
         g.doorSkill = true;
+        g.escort = true;
         g.gunMods = A.rollGunMods(g.gun, 3, posSeed(F, g.x, g.y, 61 + k));
         g.items = g.items.slice(0, 1);
-        g.hasArmor = true;
+        A.enemyGear(g, {
+          tier: Math.min(4, (building.diff || 2) + 1),
+          vest: true,
+          helmet: !!g.helmet
+        });
       }
     } else {
       A.applyVariant(e, def.variant, rng);
@@ -5245,9 +6430,14 @@
     boss.melee2 = false;
     boss.gun = BOSS_GUN[diff - 1];
     boss.gunMods = A.rollGunMods(boss.gun, 4, posSeed(F, boss.x, boss.y, 77), 2);
-    boss.hasArmor = true;
-    boss.helmet = true;
     boss.doorSkill = true;
+    A.enemyGear(boss, {
+      tier: 4,
+      best: true,
+      vest: true,
+      helmet: true,
+      keepLook: true
+    });
     boss.items = [ I.rollItem(rng, ctx) ].filter(Boolean);
     boss.spec = Object.assign({}, boss.spec, {
       key: "sboss" + diff,
@@ -5272,6 +6462,11 @@
       g.gun = SX.enemyGun(rng, tier);
       g.doorSkill = true;
       g.gunMods = A.rollGunMods(g.gun, tier, posSeed(F, g.x, g.y, 31 + k));
+      A.enemyGear(g, {
+        tier,
+        vest: !!g.vest,
+        helmet: !!g.helmet
+      });
       g.items = g.items.slice(0, 1);
       guards.push(g);
     }

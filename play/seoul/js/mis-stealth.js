@@ -66,6 +66,10 @@
     onMsg(s, from, d) {
       const R = st0(s);
       if (!R) return;
+      {
+        const CR = h.R_();
+        if (CR && from !== CR.auth) return;
+      }
       if (d.q === "sp" && typeof d.n === "number" && isFinite(d.n)) apply(s, R, d.tm, Math.min(999, d.n | 0), d.who);
     },
     onPeer(s, from) {

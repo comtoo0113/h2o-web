@@ -612,7 +612,7 @@
         const vc = M_().mkCont("armory", I.rollAirdrop(rng, 4), rng);
         vc.name = "군용 금고";
         const pil = [];
-        for (const nm of [ "K5 권총", "9mm 탄창", rng.f() < .5 ? "진통제" : "구급킷" ]) {
+        for (const nm of [ "K5 권총", "9mm 탄 묶음", rng.f() < .5 ? "진통제" : "구급킷" ]) {
           try {
             const it = I.mk(nm);
             if (it) pil.push(it);
@@ -1000,6 +1000,11 @@
         e.melee = null;
         e.melee2 = false;
         if (SX.enemyGun) e.gun = SX.enemyGun(rr, 3);
+        if (A.enemyGear) A.enemyGear(e, {
+          tier: 3,
+          vest: !!e.vest,
+          helmet: !!e.helmet
+        });
         e.doorSkill = true;
         e.alive = false;
         e.dormant = true;
@@ -1335,6 +1340,37 @@
   E.onMsg = function(from, d) {
     if (!E.ensure() || !S.o) return;
     const auth = isAuth(), p = A_().player;
+    {
+      const CR = R_(), fa = !CR || from === CR.auth, q = d.q, sv0 = svById(d.id);
+      const near = (f, x, y, r, live) => !(SX.coop && SX.coop.near) || !CR || SX.coop.near(from, f, x, y, r, true, live);
+      if (q === "s" || q === "st" || q === "die" || q === "wake" || q === "rch" || q === "cut") {
+        if (!fa) return;
+      } else if (q === "take") {
+        if (!sv0 || !near(sv0.floor, sv0.x, sv0.y, 10, true)) return;
+      } else if (q === "clr") {
+        if (!sv0 || !near(sv0.floor, sv0.x, sv0.y, 20, true)) return;
+      } else if (q === "hit") {
+        if (!sv0 || !near(sv0.floor, sv0.x, sv0.y, 100)) return;
+      } else if (q === "out") {
+        if (!sv0 || sv0.by !== from) return;
+      } else if (q === "rt") {
+        const rd = S.rd, t = +d.t;
+        if (!rd || !Number.isFinite(t) || !near(rd.f, rd.x, rd.y, 40)) return;
+        d = Object.assign({}, d, {
+          t: Math.max(SX.raid.t - 10, Math.min(SX.raid.t, t))
+        });
+      } else if (q === "lsn") {
+        if (!Number.isFinite(+d.x) || !Number.isFinite(+d.y) || !near(d.f, +d.x, +d.y, 10)) return;
+      } else if (q === "vlt") {
+        const c = S.cr;
+        if (!c || !near(c.f, c.vx + 1, c.vy + .5, 8, true)) return;
+      } else if (q === "snd") {
+        if (!Number.isFinite(+d.x) || !Number.isFinite(+d.y) || !near(d.f, +d.x, +d.y, 10)) return;
+        d = Object.assign({}, d, {
+          r: Math.min(40, +d.r || 16)
+        });
+      }
+    }
     switch (d.q) {
      case "s":
       if (!auth) for (const q of d.r || []) applyRow(q, false);
@@ -1399,7 +1435,7 @@
      case "hit":
       {
         const sv = svById(d.id);
-        if (sv && auth) hurtSv(sv, +d.d || 0, null);
+        if (sv && auth) hurtSv(sv, Math.max(0, Math.min(200, +d.d || 0)), null);
         break;
       }
 

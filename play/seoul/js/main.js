@@ -64,9 +64,132 @@
   }, {
     passive: false
   });
-  V.shake = a => {
-    V.shakeA = Math.max(V.shakeA, a * (SX.opts.shake == null ? 1 : SX.opts.shake));
+  V.shake = (a, mul) => {
+    V.shakeA = Math.max(V.shakeA, a * (mul == null ? 1 : mul) * (SX.opts.shake == null ? 1 : SX.opts.shake));
     if (SX.pad) SX.pad.rumble(a);
+  };
+  const KW = 42, KMAX = 3, KVMAX = KMAX * KW * Math.E;
+  V.kick = {
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0
+  };
+  V.kickCam = true;
+  V.kickAdd = (ang, mag) => {
+    const o = SX.opts.shake == null ? 1 : SX.opts.shake, m = (mag || 0) * o;
+    if (!(m > 0) || !isFinite(ang)) return;
+    const K = V.kick, v = m * KW * Math.E;
+    K.vx += Math.cos(ang) * v;
+    K.vy += Math.sin(ang) * v;
+    const vm = Math.hypot(K.vx, K.vy);
+    if (vm > KVMAX) {
+      K.vx *= KVMAX / vm;
+      K.vy *= KVMAX / vm;
+    }
+  };
+  V.kickStep = dt => {
+    const K = V.kick;
+    if (!(dt > 0) || !K.x && !K.y && !K.vx && !K.vy) return;
+    const e = Math.exp(-KW * dt), cx = K.vx + KW * K.x, cy = K.vy + KW * K.y;
+    K.x = (K.x + cx * dt) * e;
+    K.vx = (K.vx - KW * cx * dt) * e;
+    K.y = (K.y + cy * dt) * e;
+    K.vy = (K.vy - KW * cy * dt) * e;
+    const d = Math.hypot(K.x, K.y);
+    if (d > KMAX) {
+      const ux = K.x / d, uy = K.y / d, vo = K.vx * ux + K.vy * uy;
+      K.x = ux * KMAX;
+      K.y = uy * KMAX;
+      if (vo > 0) {
+        K.vx -= vo * ux;
+        K.vy -= vo * uy;
+      }
+    }
+    if (Math.abs(K.x) < .001 && Math.abs(K.y) < .001 && Math.abs(K.vx) < .05 && Math.abs(K.vy) < .05) {
+      K.x = K.y = K.vx = K.vy = 0;
+    }
+  };
+  const MPMAX = 6;
+  V.mp = {
+    on: 0,
+    t: 0,
+    ux: 1,
+    uy: 0,
+    a: 0,
+    D: .45,
+    f: 7,
+    n: 1,
+    rx: 0,
+    ry: 0
+  };
+  const mpRaw = (M, t) => {
+    const u = t / M.D;
+    return u >= 1 ? 0 : Math.pow(1 - u, 1.5) * Math.sin(2 * Math.PI * M.f * t);
+  };
+  V.mpOff = () => {
+    const M = V.mp;
+    let x = M.rx, y = M.ry;
+    if (M.on) {
+      const s = M.a * mpRaw(M, M.t) / M.n;
+      x += M.ux * s;
+      y += M.uy * s;
+    }
+    const d = Math.hypot(x, y);
+    if (d > MPMAX) {
+      x *= MPMAX / d;
+      y *= MPMAX / d;
+    }
+    return [ x, y ];
+  };
+  V.meleePunch = (ang, mag, D, f) => {
+    const o = SX.opts.shake == null ? 1 : SX.opts.shake, a = Math.min(MPMAX, mag || 0) * o;
+    if (!(a > 0) || !isFinite(ang) || !(D > 0) || !(f > 0)) return;
+    const M = V.mp, c = V.mpOff();
+    M.rx = c[0];
+    M.ry = c[1];
+    M.on = 1;
+    M.t = 0;
+    M.ux = Math.cos(ang);
+    M.uy = Math.sin(ang);
+    M.a = a;
+    M.D = D;
+    M.f = f;
+    M.n = 1;
+    let n = 0;
+    for (let i = 1; i <= 48; i++) n = Math.max(n, mpRaw(M, i / (96 * f)));
+    M.n = n > 0 ? n : 1;
+  };
+  V.meleePunchReset = () => {
+    const M = V.mp;
+    M.on = 0;
+    M.t = 0;
+    M.rx = M.ry = 0;
+  };
+  V.mpStep = dt => {
+    const M = V.mp;
+    if (!(dt > 0)) return;
+    if (M.on) {
+      M.t += dt;
+      if (M.t >= M.D) {
+        M.on = 0;
+        M.t = 0;
+      }
+    }
+    if (M.rx || M.ry) {
+      const e = Math.exp(-60 * dt);
+      M.rx *= e;
+      M.ry *= e;
+      if (Math.abs(M.rx) < .001 && Math.abs(M.ry) < .001) M.rx = M.ry = 0;
+    }
+  };
+  V.kickFold = dt => {
+    if (!A.player) return;
+    V.kickStep(dt);
+    V.mpStep(dt);
+    const m = V.mpOff();
+    V.shx += V.kick.x + m[0];
+    V.shy += V.kick.y + m[1];
   };
   V.snap = () => {
     const p = A.player;
@@ -212,7 +335,7 @@
   }
   function mouseWorld() {
     const s = V.scale / (window.devicePixelRatio || 1);
-    const cx = Math.round(V.cam.x + V.shx), cy = Math.round(V.cam.y + V.shy);
+    const cx = Math.round(V.cam.x), cy = Math.round(V.cam.y);
     V.mouseScreenX = SX.input.mx / s;
     V.mouseScreenY = SX.input.my / s;
     V.mouseWorldX = (V.mouseScreenX + cx) / TS;
@@ -236,8 +359,8 @@
   };
   G.newSave = function() {
     const stash = I.grid(10, 6);
-    I.put(stash, I.mk("9mm 탄창"));
-    I.put(stash, I.mk("9mm 탄창"));
+    I.put(stash, I.mk("9mm 탄 묶음"));
+    I.put(stash, I.mk("9mm 탄 묶음"));
     I.put(stash, I.mk("붕대"));
     I.put(stash, I.mk("진통제"));
     return {
@@ -282,8 +405,10 @@
     };
   };
   G.load = function() {
+    I.spillTake();
     const wasKit = G.kit;
     const o = SX.save.load();
+    const MB = o && o.v === 1 && !o.raidOpen && I.magBack ? I.magBack(o) : null;
     if (!o || o.v !== 1) {
       G.save = G.newSave();
     } else {
@@ -350,6 +475,20 @@
     G.kit = G.save.kit;
     if (SX.free && G.save.freeKeep && SX.free.orphan()) G.giftDirty = true;
     if (SX.actors && SX.actors.player && wasKit && SX.actors.player.kit === wasKit) SX.actors.player.kit = G.kit;
+    if (SX.home && SX.home.gridOf && SX.home.FURN && G.save.home) for (const f of G.save.home.furn || []) if (f && !f.gridObj && f.grid && Array.isArray(f.grid.list) && f.grid.list.length && SX.home.FURN[f.kind]) SX.home.gridOf(f);
+    {
+      const L = I.spillTake();
+      if (L.length) {
+        const n = I.spillTo(G.save.stash, L);
+        G.giftDirty = true;
+        SX.log("탄 묶음 크기가 바뀌어 넘친 탄 " + n + "발을 보관함에 넣었습니다", "warn");
+      }
+    }
+    if (MB && (MB.mags || MB.guns || MB.rounds || MB.parts.length)) {
+      const fl = I.magBackGive(MB, G.save);
+      G.giftDirty = true;
+      if (MB.mags || MB.rounds || MB.parts.length) SX.log("탄창을 없앴습니다 — " + [ MB.mags ? "탄창 " + MB.mags + "개를 거뒀습니다" : "", MB.rounds ? "든 탄 " + MB.rounds + "발은 탄 묶음으로 보관함에 넣었습니다" : "", MB.parts.length ? "탄창 부품 " + MB.parts.length + "개는 보관함에 넣었습니다" : "", MB.money ? "산 탄창 값 " + SX.won(MB.money) + "을 돌려 드렸습니다" : "", fl ? "보관함이 차서 " + fl + "개는 집 바닥에 두었습니다" : "" ].filter(Boolean).join(" · ") + " · 탄과 재산은 그대로입니다", "warn");
+    }
     G.gen = (G.gen | 0) + 1;
     if (SX.hub && SX.hub.relink) SX.hub.relink();
     if (SX.ui && SX.ui.relink) SX.ui.relink();
@@ -607,11 +746,13 @@
     const s = G.save, ro = s.raidOpen;
     if (!ro) return;
     const back = [];
+    I.spillTake();
     for (const d of ro.insured || []) {
       const it = I.restore(d);
       if (it.grid) it.grid.list = [];
       if (I.put(s.stash, it)) back.push(it.name);
     }
+    I.spillTo(s.stash, I.spillTake());
     const free = ro.free && SX.free ? SX.free.finish(false) : null;
     if (!free) G.kit = s.kit = I.newKit();
     s.deaths++;
@@ -711,11 +852,13 @@
       s.deaths++;
       lines.push("의식을 잃은 까닭: " + (how || "알 수 없음"));
       const back = [];
+      I.spillTake();
       for (const d of G.insuredList || []) {
         const it = I.restore(d);
         if (it.grid) it.grid.list = [];
         if (I.put(s.stash, it)) back.push(it.name);
       }
+      I.spillTo(s.stash, I.spillTake());
       if (back.length) lines.push("보험으로 돌아온 장비: " + back.join(", "));
       if (!free) G.kit = s.kit = I.newKit();
     }
@@ -1214,7 +1357,10 @@
     }
     if (SX.aim && G.state !== "title") SX.aim.tick();
     if (G.state !== "title") {
-      if (photo) PH.camera(V, rdt); else updateCamera(dt);
+      if (photo) PH.camera(V, rdt); else {
+        updateCamera(dt);
+        V.kickFold(dt);
+      }
     }
     if (SX.vault && G.state === "hub" && (vaultT += rdt) >= 1) {
       vaultT = 0;

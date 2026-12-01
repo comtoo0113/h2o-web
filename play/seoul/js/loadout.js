@@ -8,6 +8,10 @@
   const ORDER = [ "rig", "bag", "w1", "w2", "melee", "armor", "helmet" ];
   const won = n => SX.won(n), esc = s => SX.esc(s);
   const cleanList = L => (Array.isArray(L) ? L : []).filter(q => Array.isArray(q) && typeof q[0] === "string" && (q[1] | 0) > 0).slice(0, 60).map(q => [ q[0], Math.min(99, q[1] | 0) ]);
+  const oldNm = n => {
+    const O = SX.OLD_NAMES || {};
+    return typeof n === "string" && O[n] && !I.def(n) ? O[n] : n;
+  };
   LO.fix = function(save) {
     const out = [];
     for (const o of Array.isArray(save.loadouts) ? save.loadouts : []) {
@@ -16,19 +20,23 @@
       for (const s of SLOTS) {
         const w = o.slots[s];
         slots[s] = w && typeof w.n === "string" ? Array.isArray(w.mods) && w.mods.length ? {
-          n: w.n,
-          mods: w.mods.filter(m => typeof m === "string").slice(0, 8)
+          n: oldNm(w.n),
+          mods: w.mods.filter(m => typeof m === "string").slice(0, 8).map(oldNm)
         } : {
-          n: w.n
+          n: oldNm(w.n)
         } : null;
       }
+      const toMag = q => {
+        const n = oldNm(q[0]), g = (SX.OLD_GMAGS || {})[n];
+        return [ g ? I.magFor(g[0], "") : n, q[1] ];
+      };
       out.push({
         name: String(o.name || "").slice(0, LO.NAME_MAX) || "세트 " + (out.length + 1),
         at: +o.at || 0,
         slots,
-        rig: cleanList(o.rig),
-        bag: cleanList(o.bag),
-        quick: (Array.isArray(o.quick) ? o.quick : []).slice(0, I.QUICK_N).map(n => typeof n === "string" ? n : null)
+        rig: cleanList(o.rig).map(toMag),
+        bag: cleanList(o.bag).map(q => [ oldNm(q[0]), q[1] ]),
+        quick: (Array.isArray(o.quick) ? o.quick : []).slice(0, I.QUICK_N).map(n => typeof n === "string" ? oldNm(n) : null)
       });
       {
         const q = out[out.length - 1];

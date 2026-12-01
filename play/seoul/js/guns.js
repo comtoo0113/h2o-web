@@ -69,9 +69,9 @@
     val: 12e4,
     price: 3e5,
     magSize: 30,
-    dmg: 32,
-    dmgHead: 80,
-    rof: .085,
+    dmg: 30,
+    dmgHead: 75,
+    rof: .08,
     vel: 80,
     auto: true,
     reload: 1.5,
@@ -91,7 +91,7 @@
     magSize: 30,
     dmg: 22,
     dmgHead: 54,
-    rof: .07,
+    rof: .05,
     vel: 46,
     auto: true,
     reload: 1.5,
@@ -110,8 +110,8 @@
     val: 9e4,
     price: 23e4,
     magSize: 20,
-    dmg: 40,
-    dmgHead: 100,
+    dmg: 34,
+    dmgHead: 85,
     rof: .12,
     vel: 95,
     auto: true,
@@ -130,8 +130,8 @@
     val: 16e4,
     price: 42e4,
     magSize: 30,
-    dmg: 44,
-    dmgHead: 112,
+    dmg: 36,
+    dmgHead: 92,
     rof: .11,
     vel: 90,
     auto: true,
@@ -150,8 +150,8 @@
     val: 26e4,
     price: 7e5,
     magSize: 30,
-    dmg: 46,
-    dmgHead: 118,
+    dmg: 38,
+    dmgHead: 97,
     rof: .1,
     vel: 92,
     look: 1.4,
@@ -172,9 +172,9 @@
     val: 42e4,
     price: 12e5,
     magSize: 100,
-    dmg: 40,
-    dmgHead: 96,
-    rof: .075,
+    dmg: 34,
+    dmgHead: 82,
+    rof: .08,
     vel: 88,
     auto: true,
     reload: 3.4,
@@ -192,8 +192,8 @@
     val: 62e4,
     price: 18e5,
     magSize: 10,
-    dmg: 105,
-    dmgHead: 260,
+    dmg: 110,
+    dmgHead: 272,
     rof: .95,
     vel: 150,
     look: 1.8,
@@ -300,7 +300,7 @@
     magSize: 20,
     dmg: 17,
     dmgHead: 40,
-    rof: .1,
+    rof: .07,
     vel: 44,
     homemade: true,
     auto: true,
@@ -319,8 +319,8 @@
     val: 4e4,
     price: 12e4,
     magSize: 1,
-    dmg: 60,
-    dmgHead: 140,
+    dmg: 75,
+    dmgHead: 175,
     rof: 1.4,
     vel: 100,
     homemade: true,
@@ -332,45 +332,45 @@
     desc: "볼트 하나짜리 사제 장총. 한 발 값은 합니다. 멧돼지 잡던 사람 것."
   } ];
   const MAGS = [ {
-    name: "9mm 탄창",
+    name: "9mm 탄 묶음",
     caliber: "9mm",
     cap: 30,
-    val: 8e3,
+    val: 18e3,
     w: 1,
     h: 1
   }, {
-    name: "5.56mm 탄창",
+    name: "5.56mm 탄 묶음",
     caliber: "5.56mm",
     cap: 30,
-    val: 12e3,
+    val: 27e3,
     w: 1,
     h: 2
   }, {
-    name: "5.56mm 탄통",
+    name: "5.56mm 탄띠",
     caliber: "5.56mm",
     cap: 100,
-    val: 42e3,
+    val: 9e4,
     w: 2,
     h: 2
   }, {
-    name: "7.62mm 탄창",
+    name: "7.62mm 탄 묶음",
     caliber: "7.62mm",
     cap: 10,
-    val: 16e3,
+    val: 34e3,
     w: 1,
     h: 2
   }, {
     name: "12게이지 탄",
     caliber: "12게이지",
     cap: 10,
-    val: 11500,
+    val: 25e3,
     w: 1,
     h: 1
   }, {
     name: "9mm 탄 상자",
     caliber: "9mm",
     cap: 120,
-    val: 32e3,
+    val: 72e3,
     w: 1,
     h: 1,
     box: true
@@ -378,7 +378,7 @@
     name: "5.56mm 탄 상자",
     caliber: "5.56mm",
     cap: 240,
-    val: 96e3,
+    val: 216e3,
     w: 2,
     h: 1,
     box: true
@@ -386,7 +386,7 @@
     name: "7.62mm 탄 상자",
     caliber: "7.62mm",
     cap: 100,
-    val: 16e4,
+    val: 34e4,
     w: 2,
     h: 1,
     box: true
@@ -394,7 +394,7 @@
     name: "12게이지 탄 상자",
     caliber: "12게이지",
     cap: 80,
-    val: 92e3,
+    val: 2e5,
     w: 2,
     h: 1,
     box: true
@@ -403,28 +403,28 @@
     name: "9mm 탄약상자",
     kind: "ammo",
     cal: "9mm",
-    price: 11e4
+    price: 248e3
   }, {
     name: "5.56mm 탄약상자",
     kind: "ammo",
     cal: "5.56mm",
-    price: 15e4
+    price: 338e3
   }, {
     name: "7.62mm 탄약상자",
     kind: "ammo",
     cal: "7.62mm",
-    price: 22e4
+    price: 468e3
   }, {
     name: "12게이지 탄약상자",
     kind: "ammo",
     cal: "12게이지",
-    price: 15e4
+    price: 326e3
   }, {
-    name: "5.56mm 탄통 한 개",
+    name: "5.56mm 탄띠 한 개",
     kind: "ammo",
     cal: "5.56mm",
-    one: "5.56mm 탄통",
-    price: 17e4
+    one: "5.56mm 탄띠",
+    price: 364e3
   } ];
   const mkGun = g => Object.assign({
     kind: "gun",
@@ -438,6 +438,23 @@
   D.mags = MAGS.map(mkMag);
   SX.gunDefs = D.guns;
   SX.magDefs = D.mags;
+  SX.ROUND_KG = {
+    "9mm": .012,
+    "5.56mm": .012,
+    "7.62mm": .025,
+    "12게이지": .04
+  };
+  SX.OLD_GMAGS = {
+    "K5 탄창": [ "9mm", 6e3, 13, 1, 1 ],
+    "K13 탄창": [ "9mm", 9e3, 15, 1, 1 ],
+    "9mm 기관단총 탄창": [ "9mm", 12e3, 30, 1, 2 ],
+    "사제 기관단총 탄창": [ "9mm", 4e3, 20, 1, 2 ],
+    "5.56mm 30발 탄창": [ "5.56mm", 12e3, 30, 1, 2 ],
+    "M16A1 20발 탄창": [ "5.56mm", 8e3, 20, 1, 1 ],
+    "K3 탄통": [ "5.56mm", 35e3, 100, 2, 2 ],
+    "K14 탄창": [ "7.62mm", 25e3, 10, 1, 1 ],
+    "USAS-12 탄창": [ "12게이지", 3e4, 10, 1, 2 ]
+  };
   SX.CALIBERS = [ "9mm", "5.56mm", "7.62mm", "12게이지" ];
   SX.AMMO_BOX = {
     "9mm": "9mm 탄 상자",
@@ -449,8 +466,13 @@
     권총: "K5 권총",
     소총: "K2 소총",
     샷건: "USAS-12 산탄총",
-    "7mm 탄창": "5.56mm 탄창",
+    "7mm 탄창": "5.56mm 탄 묶음",
     "7mm 탄약상자": "5.56mm 탄약상자",
+    "9mm 탄창": "9mm 탄 묶음",
+    "5.56mm 탄창": "5.56mm 탄 묶음",
+    "5.56mm 탄통": "5.56mm 탄띠",
+    "7.62mm 탄창": "7.62mm 탄 묶음",
+    "5.56mm 탄통 한 개": "5.56mm 탄띠 한 개",
     "모르핀 주사기": "진통 주사기",
     "지포 라이터": "기름 라이터",
     "스팸 통조림": "햄 통조림",
@@ -482,7 +504,7 @@
   }
   D.shop = D.shop.filter(d => d.kind !== "gun" && d.kind !== "ammo");
   D.shop.unshift(shopGun("사제 파이프 권총"), shopGun("K5 권총"), AMMO[0], AMMO[1]);
-  for (const d of D.specials || []) if (d.kind === "mag" || /탄창|탄$/.test(d.name || "")) d.wt = Math.max(.2, (d.wt || 1) * .5);
+  for (const d of D.specials || []) if (d.kind === "mag" || /탄창|탄$|탄 묶음|탄띠/.test(d.name || "")) d.wt = Math.max(.2, (d.wt || 1) * .5);
   if (Array.isArray(D.smuggle)) {
     D.smuggle = D.smuggle.filter(s => !(s.item && s.item.kind === "gun"));
     D.smuggle.unshift({
@@ -519,28 +541,225 @@
       item: byName("K3 기관총")
     });
   }
+  SX.AMMO_SPEC = {
+    "9mm": {
+      "": {
+        pen: 2
+      },
+      hp: {
+        pen: 1,
+        fl: 1.3,
+        ad: .5,
+        val: 1.5,
+        bleed: 1
+      },
+      sub: {
+        pen: 2,
+        dm: .9,
+        val: 1.5,
+        snd: .5,
+        sndQ: .4
+      },
+      ap: {
+        pen: 3,
+        dm: .9,
+        ad: 1.3,
+        val: 2
+      }
+    },
+    "5.56mm": {
+      "": {
+        pen: 4
+      },
+      hp: {
+        pen: 3,
+        fl: 1.3,
+        ad: .5,
+        val: 1.5,
+        bleed: 1
+      },
+      tr: {
+        pen: 4,
+        val: 1.5,
+        bloom: .9,
+        fz0: 1
+      },
+      ap: {
+        pen: 5,
+        dm: .95,
+        ad: 1.3,
+        val: 2
+      },
+      w: {
+        pen: 6,
+        dm: .95,
+        ad: 1.6,
+        val: 3
+      }
+    },
+    "7.62mm": {
+      "": {
+        pen: 5
+      },
+      hp: {
+        pen: 4,
+        fl: 1.3,
+        ad: .5,
+        val: 1.5,
+        bleed: 1
+      },
+      mk: {
+        pen: 5,
+        dm: 1.1,
+        val: 1.5,
+        spr: .6
+      },
+      ap: {
+        pen: 6,
+        dm: .95,
+        ad: 1.3,
+        val: 2
+      },
+      w: {
+        pen: 7,
+        dm: .95,
+        ad: 1.6,
+        val: 3
+      }
+    },
+    "12게이지": {
+      "": {
+        pen: 2
+      },
+      hp: {
+        pen: 3,
+        val: 1.3,
+        lump: 1
+      },
+      ap: {
+        pen: 4,
+        ad: 1.3,
+        val: 2,
+        lump: 1
+      },
+      db: {
+        pen: 1,
+        dm: .8,
+        ad: .5,
+        val: 1.5,
+        fire: 1,
+        range: 14
+      },
+      fx: {
+        pen: 3,
+        ad: 1.5,
+        val: 1.5,
+        lump: .7,
+        blast: 1.2,
+        bdm: .5
+      }
+    }
+  };
+  SX.HM = {
+    dm: .85,
+    spr: 1.15,
+    dud: .03,
+    dly: .35,
+    val: .6,
+    of: {
+      hm: "",
+      hma: "ap"
+    }
+  };
+  for (const cal of Object.keys(SX.AMMO_SPEC)) {
+    const C = SX.AMMO_SPEC[cal];
+    for (const at of [ "hm", "hma" ]) {
+      const B = C[SX.HM.of[at]] || C[""];
+      C[at] = Object.assign({}, B, {
+        dm: (B.dm || 1) * SX.HM.dm,
+        spr: (B.spr || 1) * SX.HM.spr,
+        dud: SX.HM.dud,
+        val: Math.round((B.val || 1) * SX.HM.val * 100) / 100,
+        hm: 1
+      });
+    }
+  }
+  SX.HM_DESC = "작업대에서 손으로 만든 탄입니다. 화약이 고르지 않아 위력이 조금 약하고 가끔 불발이 납니다.";
   SX.AMMO_TYPES = {
     ap: {
       name: "철갑탄",
       tag: "AP",
       col: "#e8c040",
       ink: "#2a2410",
-      pen: 1,
-      dmg: .9,
       armorAdd: .35,
-      helm: .7,
-      val: 1.8
+      helm: .7
     },
     hp: {
       name: "할로포인트",
       tag: "HP",
       col: "#d84838",
       ink: "#fff4ec",
-      pen: -1,
-      dmg: 1.25,
       armorMul: .6,
-      helm: .3,
-      val: 1.35
+      helm: .3
+    },
+    sub: {
+      name: "아음속탄",
+      tag: "SB",
+      col: "#5070a8",
+      ink: "#eef4ff",
+      helm: .45
+    },
+    tr: {
+      name: "예광탄",
+      tag: "TR",
+      col: "#f08c30",
+      ink: "#241004",
+      helm: .45
+    },
+    mk: {
+      name: "저격탄",
+      tag: "MK",
+      col: "#5a9a48",
+      ink: "#f0fff0",
+      helm: .5
+    },
+    w: {
+      name: "텅스텐탄",
+      tag: "W",
+      col: "#a8b0bc",
+      ink: "#14181e",
+      armorAdd: .5,
+      helm: .8
+    },
+    db: {
+      name: "드래곤 브레스",
+      tag: "DB",
+      col: "#8a3ab0",
+      ink: "#fff0ff",
+      armorMul: .4,
+      helm: .3
+    },
+    fx: {
+      name: "폭발탄",
+      tag: "EX",
+      col: "#303438",
+      ink: "#ffd070",
+      helm: .6
+    },
+    hm: {
+      name: "수제탄",
+      tag: "HM",
+      col: "#9a7a58",
+      ink: "#fff4e0",
+      helm: .45
+    },
+    hma: {
+      name: "수제 철갑탄",
+      tag: "HA",
+      col: "#b08a3a",
+      ink: "#241c08",
+      armorAdd: .35,
+      helm: .7
     }
   };
   SX.SLUG = {
@@ -548,17 +767,48 @@
     tag: "SL",
     k: .36,
     range: 36,
-    falloff: 48
+    falloff: 48,
+    ad: 1
   };
-  SX.ammoTypeName = (cal, at) => !at || !SX.AMMO_TYPES[at] ? "보통탄" : at === "hp" && cal === "12게이지" ? SX.SLUG.name : SX.AMMO_TYPES[at].name;
-  SX.ammoTypeTag = (cal, at) => !at || !SX.AMMO_TYPES[at] ? "" : at === "hp" && cal === "12게이지" ? SX.SLUG.tag : SX.AMMO_TYPES[at].tag;
-  const TYPED = [ [ "9mm", "ap", "9mm 철갑탄 탄창", "9mm 철갑탄 상자" ], [ "9mm", "hp", "9mm 할로포인트 탄창", "9mm 할로포인트 상자" ], [ "5.56mm", "ap", "5.56mm 철갑탄 탄창", "5.56mm 철갑탄 상자" ], [ "5.56mm", "hp", "5.56mm 할로포인트 탄창", "5.56mm 할로포인트 상자" ], [ "7.62mm", "ap", "7.62mm 철갑탄 탄창", "7.62mm 철갑탄 상자" ], [ "7.62mm", "hp", "7.62mm 할로포인트 탄창", "7.62mm 할로포인트 상자" ], [ "12게이지", "ap", "12게이지 철갑탄", "12게이지 철갑탄 상자" ], [ "12게이지", "hp", "12게이지 슬러그", "12게이지 슬러그 상자" ] ];
+  const OWN = (o, k) => !!o && typeof k === "string" && k !== "" && Object.prototype.hasOwnProperty.call(o, k);
+  SX.ammoOk = (cal, at) => OWN(SX.AMMO_SPEC[cal], at) && OWN(SX.AMMO_TYPES, at);
+  SX.ammoSpec = (cal, at) => {
+    const C = SX.AMMO_SPEC[cal];
+    return C ? OWN(C, at) ? C[at] : C[""] : null;
+  };
+  SX.ammoTypesOf = cal => Object.keys(SX.AMMO_SPEC[cal] || {
+    "": 0
+  });
+  SX.ammoLump = (cal, at) => {
+    const S = SX.ammoSpec(cal, at);
+    return S && S.lump ? S.lump : 0;
+  };
+  SX.ammoTypeName = (cal, at) => !OWN(SX.AMMO_TYPES, at) ? "보통탄" : cal === "12게이지" && at === "hp" ? SX.SLUG.name : cal === "12게이지" && at === "ap" ? "철갑 슬러그" : cal === "12게이지" && at === "hma" ? "수제 철갑 슬러그" : SX.AMMO_TYPES[at].name;
+  SX.ammoTypeTag = (cal, at) => !OWN(SX.AMMO_TYPES, at) ? "" : cal === "12게이지" && at === "hp" ? SX.SLUG.tag : SX.AMMO_TYPES[at].tag;
+  SX.ammoFxText = function(cal, at) {
+    const S = SX.ammoSpec(cal, at), pct = v => Math.round(v * 100) + "%";
+    if (!S || !OWN(SX.AMMO_TYPES, at)) return "보통 피해 · 보통 방탄 뚫기";
+    if (S.hm) return (SX.HM.of[at] ? "방탄 뚫는 힘 +1 · 방탄을 더 깎습니다" + (cal === "12게이지" ? " · 한 덩어리" : "") : "보통 방탄 뚫기") + " · 피해 " + pct(S.dm || 1) + " · 퍼짐 " + pct(S.spr || 1) + " · 가끔 불발(" + pct(S.dud) + ")";
+    if (at === "hp" && cal === "12게이지") return "알갱이 대신 한 덩어리 · 더 멀리 갑니다(사거리 " + SX.SLUG.range + "칸)";
+    if (at === "ap" && cal === "12게이지") return "철갑 한 덩어리 · 방탄을 잘 뚫고 더 깎습니다(사거리 " + SX.SLUG.range + "칸)";
+    if (at === "hp") return "맨몸 · 감염체 피해 " + pct(S.fl) + " · 맨몸 사람은 피를 흘립니다 · 방탄에는 약합니다";
+    if (at === "sub") return "총소리가 절반 거리까지만 들립니다(소음기를 달면 더 작게) · 피해 " + pct(S.dm);
+    if (at === "tr") return "연사 흐트러짐 " + pct(S.bloom) + " · 대신 적이 쏜 자리를 정확히 압니다";
+    if (at === "mk") return "피해 " + pct(S.dm) + " · 퍼짐 " + pct(S.spr);
+    if (at === "ap") return "방탄 뚫는 힘 +1 · 방탄을 더 깎습니다 · 피해 " + pct(S.dm);
+    if (at === "w") return "방탄 뚫는 힘 +2 · 방탄을 크게 깎습니다 · 피해 " + pct(S.dm);
+    if (at === "db") return "맞은 자리에 불이 붙습니다(감염체는 오래 탑니다) · 피해 " + pct(S.dm) + " · 방탄은 못 뚫습니다 · 사거리 " + S.range + "칸";
+    if (at === "fx") return "맞은 자리에서 작게 터집니다(반지름 " + S.blast + "칸) · 한 덩어리 · 방탄을 크게 깎습니다";
+    return "보통 피해 · 보통 방탄 뚫기";
+  };
+  const TYPED = [ [ "9mm", "ap", "9mm 철갑탄 묶음", "9mm 철갑탄 상자" ], [ "9mm", "hp", "9mm 할로포인트 묶음", "9mm 할로포인트 상자" ], [ "5.56mm", "ap", "5.56mm 철갑탄 묶음", "5.56mm 철갑탄 상자" ], [ "5.56mm", "hp", "5.56mm 할로포인트 묶음", "5.56mm 할로포인트 상자" ], [ "7.62mm", "ap", "7.62mm 철갑탄 묶음", "7.62mm 철갑탄 상자" ], [ "7.62mm", "hp", "7.62mm 할로포인트 묶음", "7.62mm 할로포인트 상자" ], [ "12게이지", "ap", "12게이지 철갑탄", "12게이지 철갑탄 상자" ], [ "12게이지", "hp", "12게이지 슬러그", "12게이지 슬러그 상자" ], [ "9mm", "sub", "9mm 아음속탄 묶음", "9mm 아음속탄 상자" ], [ "5.56mm", "tr", "5.56mm 예광탄 묶음", "5.56mm 예광탄 상자" ], [ "5.56mm", "w", "5.56mm 텅스텐탄 묶음", "5.56mm 텅스텐탄 상자" ], [ "7.62mm", "mk", "7.62mm 저격탄 묶음", "7.62mm 저격탄 상자" ], [ "7.62mm", "w", "7.62mm 텅스텐탄 묶음", "7.62mm 텅스텐탄 상자" ], [ "12게이지", "db", "12게이지 드래곤 브레스", "12게이지 드래곤 브레스 상자" ], [ "12게이지", "fx", "12게이지 폭발탄", "12게이지 폭발탄 상자" ], [ "9mm", "hm", "수제 9mm 탄 묶음", "수제 9mm 탄 상자" ], [ "9mm", "hma", "수제 9mm 철갑탄 묶음", "수제 9mm 철갑탄 상자" ], [ "5.56mm", "hm", "수제 5.56mm 탄 묶음", "수제 5.56mm 탄 상자" ], [ "5.56mm", "hma", "수제 5.56mm 철갑탄 묶음", "수제 5.56mm 철갑탄 상자" ], [ "7.62mm", "hm", "수제 7.62mm 탄 묶음", "수제 7.62mm 탄 상자" ], [ "7.62mm", "hma", "수제 7.62mm 철갑탄 묶음", "수제 7.62mm 철갑탄 상자" ], [ "12게이지", "hm", "수제 12게이지 탄", "수제 12게이지 탄 상자" ], [ "12게이지", "hma", "수제 12게이지 철갑탄", "수제 12게이지 철갑탄 상자" ] ];
   const MAG0 = {
-    "9mm": "9mm 탄창",
-    "5.56mm": "5.56mm 탄창",
-    "7.62mm": "7.62mm 탄창",
+    "9mm": "9mm 탄 묶음",
+    "5.56mm": "5.56mm 탄 묶음",
+    "7.62mm": "7.62mm 탄 묶음",
     "12게이지": "12게이지 탄"
   };
+  for (const [cal, at, mn] of TYPED) if (/ 묶음$/.test(mn) && at !== "hm" && at !== "hma") SX.OLD_NAMES[mn.replace(/ 묶음$/, " 탄창")] = mn;
   SX.AMMO_MAG = {};
   SX.AMMO_BOXES = {};
   for (const cal of SX.CALIBERS) {
@@ -570,7 +820,7 @@
     };
   }
   for (const [cal, at, mn, bn] of TYPED) {
-    const T = SX.AMMO_TYPES[at];
+    const T = SX.ammoSpec(cal, at);
     for (const [nm, base, M] of [ [ mn, MAG0[cal], SX.AMMO_MAG ], [ bn, SX.AMMO_BOX[cal], SX.AMMO_BOXES ] ]) {
       const b = D.mags.find(m => m.name === base);
       if (!b) continue;
@@ -579,24 +829,63 @@
         ammoType: at,
         pic: base,
         val: Math.round(b.val * T.val / 100) * 100
-      }));
+      }, T.hm ? {
+        desc: SX.HM_DESC,
+        hm: 1
+      } : {}));
       M[cal][at] = nm;
     }
   }
-  if (ammoStall) for (const m of D.mags) if (m.ammoType && !m.box) ammoStall.pool.push(Object.assign({}, m, {
+  const ODDS = {
+    ap: .3,
+    hp: .5,
+    sub: .4,
+    tr: .4,
+    mk: .4,
+    db: .3,
+    fx: .3
+  };
+  if (ammoStall) for (const m of D.mags) if (m.ammoType && !m.box && ODDS[m.ammoType]) ammoStall.pool.push(Object.assign({}, m, {
     ammo: m.cap,
     price: Math.round(m.val * 4.5 / 100) * 100,
-    odds: m.ammoType === "ap" ? .3 : .5
+    odds: ODDS[m.ammoType]
   }));
-  if (Array.isArray(D.smuggle)) for (const n of [ "5.56mm 철갑탄 상자", "7.62mm 철갑탄 상자" ]) {
+  if (Array.isArray(D.smuggle)) for (const n of [ "5.56mm 철갑탄 상자", "7.62mm 철갑탄 상자", "5.56mm 텅스텐탄 상자", "7.62mm 텅스텐탄 상자" ]) {
     const m = D.mags.find(q => q.name === n);
     if (m) D.smuggle.push({
       name: n,
-      base: Math.round(m.val * 1.5 / 1e3) * 1e3,
+      base: Math.round(m.val * 3 / 1e3) * 1e3,
       item: Object.assign({}, m)
     });
   }
-  SX.ENEMY_AMMO = [ [ .1, 0 ], [ .12, .03 ], [ .12, .1 ], [ .1, .2 ] ];
+  SX.ENEMY_AMMO = [ {
+    hp: .1,
+    sub: .03,
+    tr: .03
+  }, {
+    hp: .12,
+    ap: .03,
+    sub: .04,
+    tr: .04,
+    mk: .03
+  }, {
+    hp: .12,
+    ap: .1,
+    sub: .04,
+    tr: .05,
+    mk: .05,
+    db: .03,
+    fx: .02
+  }, {
+    hp: .1,
+    ap: .2,
+    w: .03,
+    sub: .04,
+    tr: .05,
+    mk: .06,
+    db: .03,
+    fx: .03
+  } ];
   const SMALL = [ "pistol", "smg" ], LONG = [ "smg", "rifle", "lmg", "sniper" ], MAGGY = [ "pistol", "smg", "rifle", "sniper", "shotgun" ];
   const PARTS = [ {
     name: "권총 소음기",
@@ -887,7 +1176,7 @@
     price: 38e3,
     w: 2,
     h: 2,
-    desc: "칼·손톱을 막는 얇은 조끼. 총알은 못 막습니다."
+    desc: "칼·손톱을 반쯤 막는 얇은 조끼. 총알은 거의 못 막습니다."
   }, {
     name: "소프트 방탄조끼",
     kind: "armor",
@@ -899,7 +1188,7 @@
     price: 72e3,
     w: 2,
     h: 2,
-    desc: "옷 안에 입는 방탄조끼. 권총탄·산탄을 막습니다."
+    desc: "옷 안에 입는 방탄조끼. 권총탄·산탄을 반쯤 막습니다."
   }, {
     name: "방탄조끼",
     kind: "armor",
@@ -911,7 +1200,7 @@
     price: 1e5,
     w: 2,
     h: 2,
-    desc: "경찰 특공대 조끼. 권총탄·산탄·파편을 막습니다. 소총탄은 조금 줄일 뿐입니다."
+    desc: "경찰 특공대 조끼. 권총탄·산탄·파편을 막습니다. 소총탄은 거의 뚫습니다."
   }, {
     name: "방탄판 조끼",
     kind: "armor",
@@ -923,7 +1212,7 @@
     price: 28e4,
     w: 2,
     h: 2,
-    desc: "앞뒤로 세라믹 판을 넣었습니다. 5.56 소총탄을 막습니다."
+    desc: "앞뒤로 세라믹 판을 넣었습니다. 5.56 소총탄을 반쯤 막습니다."
   }, {
     name: "군용 방탄복",
     kind: "armor",
@@ -935,7 +1224,7 @@
     price: 56e4,
     w: 2,
     h: 2,
-    desc: "국군 방탄복에 판을 더 댔습니다. 7.62 저격탄까지 막습니다. 무겁습니다."
+    desc: "국군 방탄복에 판을 더 댔습니다. 5.56 을 막고 7.62 를 반쯤 막습니다. 무겁습니다."
   }, {
     name: "중전투 방탄복",
     kind: "armor",
@@ -947,7 +1236,7 @@
     price: 108e4,
     w: 3,
     h: 3,
-    desc: "목·어깨까지 감싸는 폭발물 처리반 방탄복. 무엇이든 막지만 걸음이 느려집니다."
+    desc: "목·어깨까지 감싸는 폭발물 처리반 방탄복. 7.62 까지 막지만 걸음이 느려집니다."
   }, {
     name: "공사장 안전모",
     kind: "helmet",
@@ -959,7 +1248,7 @@
     price: 14e3,
     w: 2,
     h: 2,
-    desc: "떨어지는 벽돌과 손톱 정도는 막습니다."
+    desc: "떨어지는 벽돌과 손톱을 반쯤 막습니다."
   }, {
     name: "경찰 방석모",
     kind: "helmet",
@@ -971,7 +1260,7 @@
     price: 42e3,
     w: 2,
     h: 2,
-    desc: "권총탄을 막는 경찰 헬멧."
+    desc: "권총탄을 반쯤 막는 경찰 헬멧입니다."
   }, {
     name: "방탄모",
     kind: "helmet",
@@ -995,7 +1284,7 @@
     price: 22e4,
     w: 2,
     h: 2,
-    desc: "가벼운 신소재 헬멧. 5.56 소총탄을 막습니다."
+    desc: "가벼운 신소재 헬멧. 5.56 소총탄을 반쯤 막습니다."
   }, {
     name: "중형 방탄 헬멧",
     kind: "helmet",
@@ -1007,7 +1296,7 @@
     price: 47e4,
     w: 2,
     h: 2,
-    desc: "얼굴 가리개가 달린 무거운 헬멧. 7.62 까지 막습니다."
+    desc: "얼굴 가리개가 달린 헬멧. 5.56 을 막고 7.62 는 반쯤 막습니다."
   } ].map(a => Object.assign({
     armorMax: a.armor
   }, a));

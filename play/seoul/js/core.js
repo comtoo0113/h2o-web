@@ -3,7 +3,7 @@
 window.SX = window.SX || {};
 
 (function(SX) {
-  SX.BUILD = "dot-0.9.161";
+  SX.BUILD = "dot-0.9.167";
   SX.TS = 32;
   SX.PACE = 1.25;
   SX.data = window.SX_DATA;

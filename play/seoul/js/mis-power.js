@@ -680,6 +680,9 @@
       const R = st0(s);
       if (!R || R.none) return;
       const okF = f => typeof f === "number" && R.fl.indexOf(f) >= 0;
+      const CR = h.R_(), fa = !CR || from === CR.auth;
+      if ((d.q === "el" || d.q === "sy") && !fa) return;
+      if (d.q === "gen" && (d.by != null && d.by !== from || SX.coop && SX.coop.near && CR && !SX.coop.near(from, R.gf, R.gx + 1, R.gy + .5, 10, true, true))) return;
       if (d.q === "pull") {
         SX.audio.play("misGenPull", {
           x: R.gx + 1,

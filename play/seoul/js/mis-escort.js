@@ -470,6 +470,13 @@
       if (!R) return;
       const auth = h.isAuth();
       if (!R.live && anyHolder(s, R.id)) R.live = true;
+      {
+        const CR = h.R_(), fa = !CR || from === CR.auth, v0 = R.v, nr = r => !(SX.coop && SX.coop.near) || !CR || SX.coop.near(from, v0.floor, v0.x, v0.y, r, true);
+        if ((d.q === "s" || d.q === "st" || d.q === "die") && !fa) return;
+        if (d.q === "take" && !nr(10)) return;
+        if (d.q === "hit" && !nr(100)) return;
+        if (d.q === "out" && !(v0.by != null && teamOf(from) === teamOf(v0.by))) return;
+      }
       switch (d.q) {
        case "s":
         if (!auth) applyRow(s, R, d.r, false);

@@ -722,7 +722,7 @@
       P.aimInit = false;
       return;
     }
-    const s = V.scale / (window.devicePixelRatio || 1), cx = Math.round(V.cam.x + V.shx), cy = Math.round(V.cam.y + V.shy), ex = p.x, ey = p.y - .55;
+    const s = V.scale / (window.devicePixelRatio || 1), cx = Math.round(V.cam.x), cy = Math.round(V.cam.y), ex = p.x, ey = p.y - .55;
     if (!P.aimInit) {
       P.aim = {
         x: (In.mx / s + cx) / TS - ex,

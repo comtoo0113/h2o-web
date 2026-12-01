@@ -344,7 +344,10 @@
     onMsg(s, from, d) {
       const R = st0(s);
       if (!R) return;
-      if (d.q === "on" && typeof d.t0 === "number" && isFinite(d.t0)) turnOn(s, R, d.by != null ? d.by : from, Math.min(SX.raid.t, d.t0), d.tm, false); else if (d.q === "hp" && typeof d.p === "number" && isFinite(d.p)) {
+      const CR = h.R_(), fa = !CR || from === CR.auth;
+      if (d.q === "on" && typeof d.t0 === "number" && isFinite(d.t0)) {
+        if ((d.by == null || d.by === from) && d.tm === teamOf(from) && (!(SX.coop && SX.coop.near) || !CR || SX.coop.near(from, R.f, R.x, R.y, 12, false, true))) turnOn(s, R, from, Math.max(SX.raid.t - 10, Math.min(SX.raid.t, d.t0)), d.tm, false);
+      } else if (!fa) return; else if (d.q === "hp" && typeof d.p === "number" && isFinite(d.p)) {
         if (!R.on) turnOn(s, R, d.by != null ? d.by : from, typeof d.t0 === "number" ? d.t0 : SX.raid.t, d.tm, true);
         if (d.tm != null) R.tm = d.tm;
         if (!R.done) {

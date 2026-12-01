@@ -401,8 +401,12 @@
     delete e.meleeDmg;
     e.gun = SX.enemyGun(rng, tier);
     e.gunMods = A.rollGunMods(e.gun, tier, (SX.raid.seed >>> 0) % 1e5 + 7717 * (k + 1) | 0);
-    e.hasArmor = true;
-    e.helmet = true;
+    A.enemyGear(e, {
+      tier,
+      vest: true,
+      helmet: true,
+      keepLook: true
+    });
     e.doorSkill = true;
     e.wkGuard = true;
     e.spec = Object.assign({}, e.spec, SOL, {
@@ -595,16 +599,17 @@
   };
   W.onMsg = function(from, d) {
     if (!W.ensure()) return;
+    const nr = (f, x, y, r, live) => !(SX.coop && SX.coop.near) || !R_() || SX.coop.near(from, f, x, y, r, true, live);
     switch (d.q) {
      case "vlt":
-      if (S.v && !S.v.vo) {
+      if (S.v && !S.v.vo && nr(S.v.f, S.v.x + 1, S.v.y + .6, 8, true)) {
         if (S.job) stopJob();
         openVault(false);
       }
       break;
 
      case "snd":
-      play(d.n, d.f, d.x, d.y, d.r || 30, .9);
+      if (Number.isFinite(+d.x) && Number.isFinite(+d.y) && nr(d.f, +d.x, +d.y, 10)) play(d.n, d.f, +d.x, +d.y, Math.min(40, +d.r || 30), .9);
       break;
     }
   };

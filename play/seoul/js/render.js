@@ -979,7 +979,8 @@
     const MB = SX.motion ? SX.motion.pre(a, now) : null;
     const SZ = SX.pose && SX.pose.stairAt ? SX.pose.stairAt(a) : null;
     const KO = a.lnT0 != null || a.hsT ? SX.actors.kbOff(a, now) : null;
-    const px = Math.round(a.x * TS - cam.x) + (MB ? MB.ox : 0) + (KO ? KO[0] : 0), py = Math.round(a.y * TS - cam.y) + (MB ? MB.oy : 0) + (SZ ? SZ.dy : 0) + (KO ? KO[1] : 0);
+    const BN = A.bodyNudge ? A.bodyNudge(a) : null;
+    const px = Math.round(a.x * TS - cam.x) + (MB ? MB.ox : 0) + (KO ? KO[0] : 0) + (BN ? BN[0] : 0), py = Math.round(a.y * TS - cam.y) + (MB ? MB.oy : 0) + (SZ ? SZ.dy : 0) + (KO ? KO[1] : 0) + (BN ? BN[1] : 0);
     if ((a.kind === "player" || a.kind === "ally") && a.alive === false && a.spec) {
       if (a._deadAt == null) a._deadAt = performance.now() / 1e3;
       const w = a.kind === "player" ? A.weaponOf(a) : a.gunDef || null, aim = a.kind === "player" ? a.aim || 0 : a.face || 0;
@@ -1059,7 +1060,7 @@
       sqd = MB.sqd;
       duck = MB.base + MB.sqd;
     }
-    const weapon0 = a.kind === "player" ? A.weaponOf(a) : a.kind === "ally" ? a.gunDef || a.meleeDef || SX.items.def("K2 소총") : a.kind === "peer" ? a.isAlly ? a.gunDef || a.meleeDef : a.weaponDef : a.type === "scav" ? a.armed ? SX.items.def(a.gun) : a.melee : null;
+    const weapon0 = a.kind === "player" ? A.weaponOf(a) : a.kind === "ally" ? a.gunDef || a.meleeDef || SX.items.def("K2 소총") : a.kind === "peer" ? a.isAlly ? a.gunDef || a.meleeDef : a.weaponDef : a.type === "scav" ? a.armed && !a.dry ? SX.items.def(a.gun) : a.melee : null;
     const weapon = WCUR >= 4 || a.use || a.keyT > 0 || a.typeT > 0 || a.pushUntil > now || a.reviving != null || a.nvT > 0 || TP && TP.hide || a.down ? null : ML ? SX.melee.held(a, weapon0) : weapon0;
     const aim = a.kind === "player" || a.kind === "peer" ? a.aim || 0 : a.face || 0;
     const PO = SX.pose, zomb = a.type === "zombie" || a.spec && a.spec.kind === "zombie";
@@ -1102,6 +1103,7 @@
       spr = ART.char(spec, bodyPose === "lie" ? 0 : dir, fr, armMode ? bodyPose + "-na" : bodyPose);
     }
     const behind = dg >= 0 ? dg === 1 || dg === 2 : dir === 2;
+    const rk = tv >= 0 ? (tv % 360 + 360) % 360 <= 180 ? "n" : "f" : dg >= 0 ? dg <= 1 ? "n" : "f" : dir === 2 || dir === 3 ? "f" : "n";
     const sideV = dg < 0 && (dir === 1 || dir === 3);
     const bob = !zomb && [ 0, 1, 0, -1 ][fr % 4] !== 0 ? 1 : 0;
     let wx = px + (ML ? ML.dx : a.swing > 0 ? Math.cos(aim) * 6 : 0) + (turnW ? turnW.off : dg >= 0 ? dg <= 1 ? 1 : -1 : dir === 1 ? 2 : dir === 3 ? -2 : 0) + hX, wy = py - 17 + duck + hY + (ML ? ML.dy : 0);
@@ -1109,7 +1111,7 @@
     if (ML && weapon && weapon.kind === "melee") wang = ML.ang; else if (weapon && weapon.kind === "melee" && a.swing > 0) wang += (a.swing / .25 - .5) * 2.2;
     const wBack = !!(ML && weapon && weapon.kind === "melee" && !behind && ML.wy < -.45 && (!sideV || ML.wx * Math.cos(aim) < .05));
     if (MB && a.press && weapon) wang = SX.motion.pressAng(a, now, wang);
-    const wflip = Math.cos(aim) < 0, kick = (a.kick || 0) * -4;
+    const wflip = Math.cos(aim) < 0, kick = Math.min(0, (a.kick || 0) * -4 + (BN && a.kick > 0 ? Math.max(0, -(BN[0] * Math.cos(aim) + BN[1] * Math.sin(aim))) : 0));
     const wAt = (lx, ly) => {
       const yy = wflip ? -ly : ly, c = Math.cos(wang), s = Math.sin(wang);
       return [ wx + lx * c - yy * s, wy + lx * s + yy * c ];
@@ -1142,13 +1144,23 @@
       q.wt = q.wt == null || wdt < 0 || wdt > .5 ? wq : q.wt + Math.max(-wdt / .1, Math.min(wdt / .25, wq - q.wt));
       q.wtT = tc;
       if (q.wt > 0) wang = aim - mt * .6 * Math.abs(Math.cos(aim)) * q.wt;
-      const gx = px + hX + m * (gp[2] + (gp[0] - gp[2]) * r), gy = py + gp[3] + (gp[1] - gp[3]) * r + duck + hY + bsit + bob * (1 - r) - 4 * (q.wt || 0);
+      const gSh = tv >= 0 ? SX.turn.shAt(tv) : dg >= 0 ? PO.shouldersQ(dg) : PO.shoulders(dir), gRS = rk === "n" ? gSh.near : gSh.far;
+      let gox = m * (gp[2] + (gp[0] - gp[2]) * r);
+      if (!sideV && (m < 0 || shortG) && gox * (behind ? 1 : -1) < 0) gox = -gox;
+      let gx = px + hX + gox, gy = py + gp[3] + (gp[1] - gp[3]) * r + duck + hY + bsit + bob * (1 - r) - 4 * (q.wt || 0);
+      {
+        const rx = px + gRS[0] + hX, ry = py + gRS[1] + duck + bob + hY + bsit, dd = Math.hypot(gx - rx, gy - ry), L = PO.UP + PO.LOW - .5;
+        if (dd > L) {
+          gx = rx + (gx - rx) * L / dd;
+          gy = ry + (gy - ry) * L / dd;
+        }
+      }
       const c = Math.cos(wang), s = Math.sin(wang), yy = wflip ? -1 : 1, mz = wp.c.width - wp.gx + 4, kb = (a.kind === "player" || a.kind === "peer" ? .7 : .6) * TS;
       wx = gx - (4 * c - yy * s);
       wy = gy - (4 * s + yy * c);
       a._gunOff = [ wx + mz * c - px - kb * Math.cos(aim), wy + mz * s - py + .55 * TS - kb * Math.sin(aim) ];
       q.G = [ +(gx - px).toFixed(1), +(gy - py).toFixed(1) ];
-      if (!behind && !sideV) gripS = (shortG ? 1 : -1) * (Math.sign(m) || mt);
+      if (!behind && !sideV) gripS = gRS[0] > 0 ? 1 : -1;
       longG = !shortG;
       if (!behind && !sideV && !shortG && Math.sin(wang) > .2) stockB = 3 + kick;
     }
@@ -1179,7 +1191,7 @@
           f: [ px + 2, py - 20 + duck ]
         };
       } else if (armMode === "fists") {
-        const t = a.swing > 0 ? a.spar && a.windT != null ? -.3 : Math.max(0, 1 - Math.abs(a.swing / .22 - .5) * 2) : 0;
+        const t = a.swing > 0 ? a.spar && a.windT != null ? -.3 : A.fistEnv(a.swing) : 0;
         const ca = Math.cos(aim), sa = Math.sin(aim), side = sideV;
         const g = side ? {
           n: [ px + (dir === 1 ? 5 : -6), py - 23 + duck ],
@@ -1217,6 +1229,14 @@
           }
           front = wAt(fl, fy);
         }
+        if (behind && weapon.kind === "melee") {
+          const gL = px + hX + 2 - rear[0];
+          if (gL > 0) {
+            wx += gL;
+            rear[0] += gL;
+            if (front) front[0] += gL;
+          }
+        }
         const d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
         let nH = rear, fH = front;
         const idl = ML && front ? q => {
@@ -1228,6 +1248,14 @@
           nH = front;
           fH = rear;
         }
+        if (rk === "n") {
+          nH = rear;
+          fH = front;
+        } else {
+          nH = front;
+          fH = rear;
+        }
+        const gI = ML ? [ wx - ML.dx + 4 * Math.cos(aim) - (wflip ? -1 : 1) * Math.sin(aim), wy - ML.dy + 4 * Math.sin(aim) + (wflip ? -1 : 1) * Math.cos(aim) ] : null;
         if (ML) {
           const sR = nH === rear ? S.n : S.f, sF = sR === S.n ? S.f : S.n, mx = PO.UP + PO.LOW - .5, m2 = PO.UP + PO.SUPPORT - .5;
           const tow = (sh, lim) => {
@@ -1262,6 +1290,21 @@
           n: nH || hang("n"),
           f: fH || hang("f")
         };
+        if (!front && weapon.kind === "melee" && !behind) {
+          const fk = rk === "n" ? "f" : "n", Sk = S[fk], MOt = SX.motion;
+          const fw0 = MOt && MOt.walkHands ? MOt.walkHands(a, fr, S, px, sideV, dir, dg, tv, !MOt.walking(a))[fk] : hang(fk), fh = [ fw0[0], fw0[1] ];
+          if (gI) {
+            const dx = rear[0] - gI[0], dy = rear[1] - gI[1], c = Math.cos(aim), s = Math.sin(aim), df = dx * c + dy * s, dp = -dx * s + dy * c, dm = Math.min(1, Math.hypot(dx, dy) / 4);
+            fh[0] += -.65 * df * c + .5 * dp * s;
+            fh[1] += -.65 * df * s - .5 * dp * c - 1.2 * dm;
+          }
+          const L = PO.UP + PO.LOW - .5, vx = fh[0] - Sk[0], vy = fh[1] - Sk[1], dd = Math.hypot(vx, vy);
+          if (dd > L) {
+            fh[0] = Sk[0] + vx * L / dd;
+            fh[1] = Sk[1] + vy * L / dd;
+          }
+          hands[fk] = fh;
+        }
         if (front) hands.supp = suppK;
         if (gripOn && front && a._grip && a._grip.one < 1) {
           const u = a._grip.one, hk = hang(suppK), h = hands[suppK];
@@ -1297,7 +1340,7 @@
         };
       } else if (armMode === "walk") hands = SX.motion.walkHands(a, fr, S, px, sideV, dir, dg, tv, false);
       if (behind && armMode !== "pose" && armMode !== "hang" && armMode !== "walk") {
-        const up = armMode === "fists" && a.swing > 0 ? Math.round(9 * Math.max(0, 1 - Math.abs(a.swing / .22 - .5) * 2)) : 0, pk = (a.punchN | 0) % 2 ? "f" : "n";
+        const up = armMode === "fists" && a.swing > 0 ? Math.round(9 * A.fistEnv(a.swing)) : 0, pk = (a.punchN | 0) % 2 ? "f" : "n";
         const bY = gripOn ? -14 : -17;
         hands = {
           n: [ px + (outS("n") < 0 ? -4 : 3) + hX, py + bY + duck + bob ],
@@ -1372,7 +1415,7 @@
     };
     const drawW = part => {
       if (!armMode && !weapon && a.swing > 0 && !a.hideWeapon && (a.kind === "player" || a.spar)) {
-        const t = a.spar && a.windT != null ? -.35 : Math.max(0, 1 - Math.abs(a.swing / .22 - .5) * 2);
+        const t = a.spar && a.windT != null ? -.35 : A.fistEnv(a.swing);
         const len = 5 + Math.round(10 * t), skin = a.spec && a.spec.skin || "#d9b38c";
         ctx.save();
         ctx.translate(px + (dir === 1 ? 2 : dir === 3 ? -2 : 0), py - 15);
@@ -3171,19 +3214,20 @@
       if (b.go === undefined) b.go = b.from && b.from._gunOff ? b.from._gunOff.slice() : null;
       const gk = (x, y) => b.go ? Math.max(0, 1 - Math.hypot(x - b.ox, y - b.oy) * TS / 64) : 0, k0 = gk(ox, oy), k1 = gk(b.x, b.y);
       const x0 = Math.round(ox * TS - cam.x + (k0 ? b.go[0] * k0 : 0)), y0 = Math.round(oy * TS - cam.y + (k0 ? b.go[1] * k0 : 0)), x1 = Math.round(b.x * TS - cam.x + (k1 ? b.go[0] * k1 : 0)), y1 = Math.round(b.y * TS - cam.y + (k1 ? b.go[1] * k1 : 0));
-      ctx.strokeStyle = "rgba(240,224,180,0.28)";
+      const tcb = b.tc || (b.at === "tr" ? 1 : b.at === "db" ? 2 : 0);
+      ctx.strokeStyle = tcb ? "rgba(255,150,60,0.45)" : "rgba(240,224,180,0.28)";
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(x0, y0);
       ctx.lineTo(x1, y1);
       ctx.stroke();
-      ctx.strokeStyle = mine ? "rgba(255,250,220,0.95)" : "rgba(255,220,170,0.95)";
+      ctx.strokeStyle = tcb ? "rgba(255,196,96,1)" : mine ? "rgba(255,250,220,0.95)" : "rgba(255,220,170,0.95)";
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(x0 + .5, y0 + .5);
       ctx.lineTo(x1 + .5, y1 + .5);
       ctx.stroke();
-      ctx.fillStyle = "#fffae0";
+      ctx.fillStyle = tcb ? "#ffb050" : "#fffae0";
       ctx.fillRect(x1 - 1, y1 - 1, 2, 2);
     }
     const smokes = A.parts.filter(q => q.floor === F.idx && q.smoke);

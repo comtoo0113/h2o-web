@@ -2481,8 +2481,11 @@
     e.melee2 = true;
     e.meleeDmg = 30 + 2 * Math.min(10, wins);
     e.items = [];
-    e.hasArmor = false;
-    e.helmet = false;
+    e.vest = null;
+    e.helmet = null;
+    e.rig = null;
+    e.meds = [];
+    e.nadeN = 0;
     e.gun = null;
     e.gunMods = [];
     e.hp = 60 + 10 * Math.min(8, wins);

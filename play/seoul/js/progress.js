@@ -276,7 +276,7 @@
     item: "군번줄",
     n: 2,
     money: 8e5,
-    items: [ "5.56mm 탄창", "5.56mm 탄창" ],
+    items: [ "5.56mm 탄 묶음", "5.56mm 탄 묶음" ],
     desc: "쓰러진 군인 군번줄 두 개. 가족에게 보낼 것입니다."
   }, {
     id: "g3",
@@ -296,7 +296,7 @@
     what: "boss",
     n: 1,
     money: 5e6,
-    items: [ "5.56mm 탄통" ],
+    items: [ "5.56mm 탄띠" ],
     desc: "옥상 약탈자 두목 하나. 건물은 상관없습니다."
   }, {
     id: "a1",
@@ -306,7 +306,7 @@
     item: "건전지 묶음",
     n: 2,
     money: 3e5,
-    items: [ "9mm 탄창", "9mm 탄창", "9mm 탄창" ],
+    items: [ "9mm 탄 묶음", "9mm 탄 묶음", "9mm 탄 묶음" ],
     desc: "건전지 묶음 둘. 장약 기계가 먹습니다."
   }, {
     id: "a2",
@@ -325,7 +325,7 @@
     item: "휘발유 통",
     n: 2,
     money: 15e5,
-    items: [ "7.62mm 탄창", "7.62mm 탄창" ],
+    items: [ "7.62mm 탄 묶음", "7.62mm 탄 묶음" ],
     desc: "휘발유 통 둘. 발전기가 서면 탄도 멈춥니다."
   }, {
     id: "a4",
@@ -513,7 +513,7 @@
     b: "base",
     n: 25,
     money: 5e6,
-    items: [ "7.62mm 탄창", "7.62mm 탄창" ],
+    items: [ "7.62mm 탄 묶음", "7.62mm 탄 묶음" ],
     desc: "군부대 탈영병(약탈자) 25명."
   }, {
     id: "v3",
@@ -706,6 +706,64 @@
       q
     };
   };
+  P.BENCH = {
+    "9mm": {
+      box: [ "수제 9mm 탄 상자", 120 ],
+      mag: [ "수제 9mm 탄 묶음", 30 ],
+      ap: [ "수제 9mm 철갑탄 상자", "수제 9mm 철갑탄 묶음" ]
+    },
+    "5.56mm": {
+      box: [ "수제 5.56mm 탄 상자", 240 ],
+      mag: [ "수제 5.56mm 탄 묶음", 30 ],
+      ap: [ "수제 5.56mm 철갑탄 상자", "수제 5.56mm 철갑탄 묶음" ]
+    },
+    "12게이지": {
+      box: [ "수제 12게이지 탄 상자", 80 ],
+      mag: [ "수제 12게이지 탄", 10 ],
+      ap: [ "수제 12게이지 철갑탄 상자", "수제 12게이지 철갑탄" ]
+    },
+    "7.62mm": {
+      box: [ "수제 7.62mm 탄 상자", 100 ],
+      mag: [ "수제 7.62mm 탄 묶음", 10 ],
+      ap: [ "수제 7.62mm 철갑탄 상자", "수제 7.62mm 철갑탄 묶음" ]
+    }
+  };
+  P.BENCH_RPD = [ {
+    "9mm": 1e3,
+    "5.56mm": 666,
+    "12게이지": 240
+  }, {
+    "9mm": 2083,
+    "5.56mm": 1388,
+    "12게이지": 500,
+    "7.62mm": 367
+  }, {
+    "9mm": 3916,
+    "5.56mm": 2611,
+    "12게이지": 940,
+    "7.62mm": 691
+  } ];
+  const benchLv = lv => Math.max(1, Math.min(P.BENCH_RPD.length, lv | 0));
+  P.benchCals = lv => Object.keys(P.BENCH_RPD[benchLv(lv) - 1]);
+  P.benchPick = function(st, lv) {
+    const cs = P.benchCals(lv), cal = st && cs.indexOf(st.cal) >= 0 ? st.cal : cs[0];
+    return {
+      cal,
+      at: st && st.at === "ap" && benchLv(lv) >= 3 ? "ap" : ""
+    };
+  };
+  P.benchRounds = function(lv, cal, at) {
+    const k = .6, n0 = P.BENCH_RPD[benchLv(lv) - 1][cal] || 0, n = Math.floor(Math.round(n0 / k * 1e3) / 1e3);
+    return at === "ap" ? Math.floor(n / 2) : n;
+  };
+  P.benchOuts = function(lv, cal, at) {
+    const B = P.BENCH[cal], n = P.benchRounds(lv, cal, at);
+    if (!B || !n) return [];
+    const ap = at === "ap", nb = Math.floor(n / B.box[1]), nm = Math.floor((n - nb * B.box[1]) / B.mag[1]), out = [];
+    if (nb > 0) out.push([ ap ? B.ap[0] : B.box[0], nb ]);
+    if (nm > 0) out.push([ ap ? B.ap[1] : B.mag[0], nm ]);
+    return out;
+  };
   const DAY = 1440, PRICE = [ 42e5, 875e4, 1645e4 ];
   P.FAC = [ {
     id: "gen",
@@ -743,13 +801,13 @@
   }, {
     id: "bench",
     name: "탄약 작업대",
-    desc: "낡은 탄피를 다시 채워 탄 상자로 묶습니다. 3단계는 수류탄도 나올 때가 있습니다.",
+    desc: "낡은 탄피를 다시 채워 고른 구경의 수제탄 상자로 묶습니다(남는 탄은 묶음으로). 수제탄은 화약이 고르지 않아 위력이 조금 약하고 가끔 불발이 납니다. 3단계는 수제 철갑탄도 만들고, 수류탄도 나올 때가 있습니다.",
     lv: [ {
-      outs: [ [ "9mm 탄 상자", 10 ], [ "5.56mm 탄 상자", 5 ] ]
+      outs: P.benchOuts(1, "9mm", "")
     }, {
-      outs: [ [ "9mm 탄 상자", 10 ], [ "5.56mm 탄 상자", 6 ], [ "7.62mm 탄 상자", 5 ] ]
+      outs: P.benchOuts(2, "9mm", "")
     }, {
-      outs: [ [ "9mm 탄 상자", 10 ], [ "5.56mm 탄 상자", 10 ], [ "7.62mm 탄 상자", 11 ] ],
+      outs: P.benchOuts(3, "9mm", ""),
       rand: [ [ "수류탄", 0, 3 ] ]
     } ]
   }, {
@@ -812,10 +870,51 @@
   P.facById = id => P.FAC.find(f => f.id === id) || null;
   P.fNew = () => ({});
   P.facLevel = (fs, id) => fs && fs[id] ? fs[id].lv | 0 : 0;
+  P.facL = function(fs, id, lv) {
+    const f = P.facById(id);
+    if (!f) return null;
+    const st = fs && fs[id], n = lv != null ? lv | 0 : st ? st.lv | 0 : 0;
+    if (n < 1 || lv != null && n > f.lv.length) return null;
+    const L = f.lv[Math.min(f.lv.length, n) - 1];
+    if (!L || f.id !== "bench") return L || null;
+    const pk = P.benchPick(st, n);
+    return Object.assign({}, L, {
+      outs: P.benchOuts(n, pk.cal, pk.at),
+      cal: pk.cal,
+      at: pk.at
+    });
+  };
+  P.facSetCal = function(fs, id, cal, at) {
+    const f = P.facById(id), st = fs && fs[id];
+    if (!f || f.id !== "bench") return {
+      ok: false,
+      msg: "구경을 고를 수 없는 설비"
+    };
+    if (!st || !st.lv) return {
+      ok: false,
+      msg: "아직 안 지은 설비"
+    };
+    const lv = st.lv | 0, c = String(cal || ""), ap = at === "ap";
+    if (P.benchCals(lv).indexOf(c) < 0) return {
+      ok: false,
+      msg: "이 단계에선 그 구경을 못 만듭니다"
+    };
+    if (ap && lv < 3) return {
+      ok: false,
+      msg: "철갑탄은 3단계부터 만듭니다"
+    };
+    st.cal = c;
+    if (ap) st.at = "ap"; else delete st.at;
+    const B = P.BENCH[c];
+    return {
+      ok: true,
+      msg: f.name + " — 이제 " + (ap ? B.ap[0] : B.box[0]) + "를 만듭니다(쌓이던 몫은 그대로 이어 갑니다)"
+    };
+  };
   P.facFrac = function(fs, id, now) {
     const f = P.facById(id), s = fs && fs[id];
     if (!f || !s || !s.lv) return 0;
-    const L = f.lv[Math.min(f.lv.length, s.lv) - 1], every = L && L.every || DAY;
+    const L = P.facL(fs, id), every = L && L.every || DAY;
     if (!L || !L.outs.length) return 0;
     return Math.max(0, Math.min(1, (now - (s.last || now)) / (every * M)));
   };
@@ -829,7 +928,7 @@
   P.facItems = function(fs, id, now, rnd) {
     const f = P.facById(id), s = fs && fs[id];
     if (!f || !s || !s.lv) return [];
-    const L = f.lv[s.lv - 1], fr = P.facFrac(fs, id, now), out = [];
+    const L = P.facL(fs, id), fr = P.facFrac(fs, id, now), out = [];
     for (const [n, c] of L.outs) {
       const k = Math.floor(c * fr + 1e-9);
       if (k > 0) out.push([ n, k ]);
@@ -909,6 +1008,8 @@
       last: now,
       side: old && old.side != null ? old.side : now
     };
+    if (old && old.cal) fs[id].cal = old.cal;
+    if (old && old.at) fs[id].at = old.at;
     const usedS = used ? " · 재료 " + used + "개를 썼습니다" : "";
     if (f.id === "vaultTime") return {
       ok: true,
@@ -916,11 +1017,11 @@
     };
     return {
       ok: true,
-      msg: f.name + (lv ? " " + (lv + 1) + "단계로 올렸습니다" : " 을(를) 지었습니다") + " — " + L.outs.map(q => q[0]).join(" · ") + kept + usedS
+      msg: f.name + (lv ? " " + (lv + 1) + "단계로 올렸습니다" : " 을(를) 지었습니다") + " — " + (P.facL(fs, id) || L).outs.map(q => q[0]).join(" · ") + kept + usedS
     };
   };
   function facReset(fs, id, now, items) {
-    const s = fs[id], f = P.facById(id), L = f.lv[s.lv - 1];
+    const s = fs[id], f = P.facById(id), L = P.facL(fs, id) || f.lv[s.lv - 1];
     if (items.some(([n]) => L.outs.some(q => q[0] === n) || (L.rand || []).some(q => q[0] === n))) s.last = now;
     if (L.side && items.some(([n]) => n === L.side[0])) s.side = now;
   }
@@ -3079,14 +3180,14 @@
   P.NG_KEEP = [ "look", "title", "rec", "eggs", "body", "fights", "runs", "extracts", "deaths", "kills", "playedMs", "tut", "tutc", "markers", "gift0920", "gift0924", "gift0930", "trainDay", "trainN", "lastRaid", "daily", "wt", "ngLog", "ends" ];
   P.NG_START = {
     money: 3e5,
-    stash: [ "9mm 탄창", "9mm 탄창", "붕대", "진통제" ],
+    stash: [ "9mm 탄 묶음", "9mm 탄 묶음", "붕대", "진통제" ],
     kit: {
       w1: "사제 파이프 권총",
       melee: "식칼",
       bag: "천 가방",
       rig: "기본 리그"
     },
-    rig: [ [ "9mm 탄창", 12 ], [ "붕대", null ] ]
+    rig: [ [ "9mm 탄 묶음", 12 ], [ "붕대", null ] ]
   };
   function gridPut(g, it) {
     const sz = o => o.rot ? [ o.h || 1, o.w || 1 ] : [ o.w || 1, o.h || 1 ];

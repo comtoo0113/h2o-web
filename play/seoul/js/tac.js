@@ -109,6 +109,55 @@
     }
     return false;
   };
+  TC.enemySpot = function(F, e, ax, ay, lo, hi, mode, th) {
+    if (!F || !e) return null;
+    let best = null, bs = -1e9;
+    const a0 = Math.random() * Math.PI * 2;
+    for (let k = 0; k < 12; k++) {
+      const a = a0 + k * Math.PI / 6, r = lo + Math.random() * (hi - lo), x = ax + Math.cos(a) * r, y = ay + Math.sin(a) * r;
+      if (!F.in(Math.floor(x), Math.floor(y)) || F.blocked(x, y) || !A.free(F, x, y)) continue;
+      let s = -Math.hypot(x - e.x, y - e.y) * .15;
+      if (mode === "watch") {
+        if (TC.findCover(F, {
+          x,
+          y,
+          alive: true,
+          crouch: true
+        })) s += 2;
+        if (L.los(F, x, y - .4, ax, ay - .4)) s += 2.5;
+      } else if (th) {
+        if (!L.los(F, th.x, th.y - .4, x, y - .4)) s += 3; else {
+          const cv = TC.findCover(F, {
+            x,
+            y,
+            alive: true,
+            crouch: true
+          });
+          if (cv && TC.hiddenFrom(F, {
+            x: th.x,
+            y: th.y,
+            floor: F.idx
+          }, {
+            x,
+            y,
+            floor: F.idx,
+            cover: cv
+          })) s += 2;
+        }
+        if (mode === "run") {
+          s += Math.hypot(x - th.x, y - th.y) * .25;
+          const vx = x - e.x, vy = y - e.y, tx = th.x - e.x, ty = th.y - e.y, vl = Math.hypot(vx, vy) * Math.hypot(tx, ty);
+          if (vl > 0 && (vx * tx + vy * ty) / vl > .2) s -= 8;
+          if (A.walkLine && A.walkLine(F, e.x, e.y, x, y)) s += 4;
+        }
+      }
+      if (s > bs) {
+        bs = s;
+        best = [ x, y ];
+      }
+    }
+    return best;
+  };
   TC.netState = function() {
     const h = TC.hold ? TC.hold.name : "";
     const fl = (TC.blindT > .5 ? 1 : 0) | (TC.tearT > 0 ? 2 : 0) | (TC.aim && !TC.aim.cancel ? 4 : 0);
@@ -260,6 +309,7 @@
     e.aimT = null;
     e.burst = 0;
     e.laser = false;
+    if (A.moraleAdd) A.moraleAdd(e, -10);
     A.texts.push({
       a: e,
       text: e.type === "scav" ? SX.rnd.pick([ "눈이…!", "안 보여!", "으악!" ]) : "…!",
@@ -582,12 +632,15 @@
       if (c.kind === "gas" && runsEnemies()) for (const e of A.enemies) {
         if (!e.alive || e.floor !== c.floor || e.type !== "scav") continue;
         if (Math.hypot(e.x - c.x, e.y - c.y) > c.r || !L.los(CF, c.x, c.y - .2, e.x, e.y - .4)) continue;
-        if (!(e.gasT > 0)) A.texts.push({
-          a: e,
-          text: SX.rnd.pick([ "콜록!", "최루탄이다!", "눈 따가워!" ]),
-          t: 1.4,
-          col: "#d8e0b8"
-        });
+        if (!(e.gasT > 0)) {
+          A.texts.push({
+            a: e,
+            text: SX.rnd.pick([ "콜록!", "최루탄이다!", "눈 따가워!" ]),
+            t: 1.4,
+            col: "#d8e0b8"
+          });
+          if (A.moraleAdd) A.moraleAdd(e, -10);
+        }
         e.gasT = e.boss || e.named ? 1.5 : 3;
         e.gasX = c.x;
         e.gasY = c.y;

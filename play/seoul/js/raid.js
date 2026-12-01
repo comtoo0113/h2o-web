@@ -1052,7 +1052,11 @@
         e.melee2 = false;
         e.gun = SX.enemyGun(rng, 4);
         e.gunMods = A.rollGunMods(e.gun, 3, seed + w * 31 + k | 0);
-        e.hasArmor = true;
+        A.enemyGear(e, {
+          tier: 4,
+          vest: true,
+          helmet: !!e.helmet
+        });
         e.doorSkill = true;
         e.items = e.items.slice(0, 1);
         e.alive = false;
@@ -1311,24 +1315,57 @@
       it: nd(e.it)
     }))
   });
+  let nrAct = 0, nrDep = 0, nrBud = 0;
+  const okN = (v, lo, hi) => typeof v === "number" && v >= lo && v <= hi, fz = v => typeof v === "number" && isFinite(v) ? v : 0;
   const nr = o => {
-    const it = Object.assign({}, o);
-    if (o.grid) {
-      it.grid = gr(o.grid);
-      it.grid.owned = true;
-      if (it.folded) it.grid.shut = true;
+    if (nrAct++ === 0) nrBud = 5e3;
+    try {
+      if (!o || typeof o !== "object") o = {};
+      const it = Object.assign({}, o);
+      nrBud--;
+      if (it.w != null && !okN(it.w, 1, 12) || it.h != null && !okN(it.h, 1, 12)) {
+        it.w = 1;
+        it.h = 1;
+      }
+      if (o.grid) {
+        if (nrDep >= 16 || nrBud < 0) it.grid = {
+          cols: 1,
+          rows: 1,
+          list: []
+        }; else {
+          nrDep++;
+          try {
+            it.grid = gr(o.grid);
+          } finally {
+            nrDep--;
+          }
+        }
+        it.grid.owned = true;
+        if (it.folded) it.grid.shut = true;
+      }
+      return it;
+    } finally {
+      nrAct--;
     }
-    return it;
   };
-  const gr = d => ({
-    cols: d.cols,
-    rows: d.rows,
-    list: (d.list || []).map(e => ({
-      x: e.x,
-      y: e.y,
-      it: nr(e.it)
-    }))
-  });
+  const gr = d => {
+    if (nrAct++ === 0) nrBud = 5e3;
+    try {
+      if (!d || typeof d !== "object") d = {};
+      const L = Array.isArray(d.list) ? d.list.slice(0, 2e3) : [];
+      return {
+        cols: okN(d.cols, 0, 64) ? d.cols : Math.max(1, Math.min(64, fz(d.cols) | 0)),
+        rows: okN(d.rows, 0, 2048) ? d.rows : Math.max(1, Math.min(2048, fz(d.rows) | 0)),
+        list: L.filter(e => e && typeof e === "object" && e.it && typeof e.it === "object" && nrBud > 0).map(e => ({
+          x: fz(e.x),
+          y: fz(e.y),
+          it: nr(e.it)
+        }))
+      };
+    } finally {
+      nrAct--;
+    }
+  };
   Rd.nd = nd;
   Rd.gd = gd;
   Rd.nr = nr;

@@ -47,19 +47,25 @@
   I.def = name => DEFS.get(name) || null;
   I.QUEST_MUL = D.questMul;
   I.MAGS = {
-    "9mm": "9mm 탄창",
-    "5.56mm": "5.56mm 탄창",
-    "7.62mm": "7.62mm 탄창",
+    "9mm": "9mm 탄 묶음",
+    "5.56mm": "5.56mm 탄 묶음",
+    "7.62mm": "7.62mm 탄 묶음",
     "12게이지": "12게이지 탄"
   };
-  I.typeOf = it => it && (it.ammoType === "ap" || it.ammoType === "hp") ? it.ammoType : "";
+  const atOk = (o, at) => {
+    if (typeof at !== "string" || !at) return false;
+    const c = o && (o.caliber || o.cal);
+    if (!SX.ammoOk) return at === "ap" || at === "hp";
+    return c ? SX.ammoOk(c, at) : !!(SX.AMMO_TYPES && Object.prototype.hasOwnProperty.call(SX.AMMO_TYPES, at));
+  };
+  I.typeOf = it => it && atOk(it, it.ammoType) ? it.ammoType : "";
   I.setType = (g, at) => {
-    if (at === "ap" || at === "hp") g.ammoType = at; else delete g.ammoType;
+    if (atOk(g, at)) g.ammoType = at; else delete g.ammoType;
   };
   I.typeName = (cal, at) => SX.ammoTypeName ? SX.ammoTypeName(cal, at) : "보통탄";
   I.magFor = (cal, at, box) => {
     const r = ((box ? SX.AMMO_BOXES : SX.AMMO_MAG) || {})[cal] || {};
-    return r[at || ""] || r[""] || (box ? (SX.AMMO_BOX || {})[cal] : I.MAGS[cal]);
+    return (typeof at === "string" && at && Object.prototype.hasOwnProperty.call(r, at) ? r[at] : null) || r[""] || (box ? (SX.AMMO_BOX || {})[cal] : I.MAGS[cal]);
   };
   I.unloadGun = function(g) {
     const out = [], name = I.magFor(g.caliber, I.typeOf(g));
@@ -102,6 +108,35 @@
     for (const k of [ "rot", "split", "nb" ]) if (keep[k] == null) delete m[k];
     return m;
   };
+  let SPILL = [];
+  const spillN = (d, n) => {
+    n = Math.floor(n || 0);
+    const cap = d && d.cap || 0;
+    if (!cap) return;
+    while (n > 0) {
+      const t = Math.min(cap, n), m = I.mk(d, {
+        ammo: t
+      });
+      if (m) {
+        I.setType(m, d.ammoType);
+        SPILL.push(m);
+      }
+      n -= t;
+    }
+  };
+  I.spillTake = () => {
+    const L = SPILL;
+    SPILL = [];
+    return L;
+  };
+  I.spillTo = function(grid, L) {
+    let n = 0;
+    for (const it of L || []) {
+      if (!(grid && I.put(grid, it)) && SX.home && SX.home.dropLoose) SX.home.dropLoose(it);
+      n += it.ammo || 0;
+    }
+    return n;
+  };
   I.migrate = function(o) {
     if (!o || !o.name) return o;
     const nm = (SX.OLD_NAMES || {})[o.name];
@@ -113,7 +148,11 @@
       rot: o.rot,
       quest: o.quest
     };
-    if (cap) keep.ammo = Math.max(0, Math.min(cap, o.ammo != null ? o.ammo : cap));
+    if (cap) {
+      const a0 = o.ammo != null ? o.ammo : cap;
+      keep.ammo = Math.max(0, Math.min(cap, a0));
+      if (a0 > cap) spillN(d.kind === "gun" ? I.def(I.magFor(d.caliber, "")) : d, a0 - cap);
+    }
     if (o.uses != null) keep.uses = o.uses;
     return Object.assign({}, d, keep);
   };
@@ -265,7 +304,7 @@
     return true;
   };
   I.mk = function(defOrName, over) {
-    const d = typeof defOrName === "string" ? I.def(defOrName) : defOrName;
+    const d = typeof defOrName === "string" ? I.def(defOrName) || I.def((SX.OLD_NAMES || {})[defOrName]) : defOrName;
     if (!d) return null;
     const it = Object.assign({}, d, over || {});
     delete it.price;
@@ -314,18 +353,25 @@
       if (d && d.cap && it.cap !== d.cap) {
         it.cap = d.cap;
         it.val = d.val;
+        if ((it.ammo || 0) > d.cap) spillN(d, it.ammo - d.cap);
         it.ammo = Math.min(it.ammo || 0, d.cap);
       }
       if (d) I.setType(it, d.ammoType);
+      if (d && d.val != null && it.val !== d.val) it.val = d.val;
     }
     if (it.kind === "gun") I.setType(it, it.ammoType);
+    if (it.kind === "gun" || it.kind === "armor" || it.kind === "helmet") {
+      const d0 = DEFS.get(it.name);
+      if (d0 && d0.kind === it.kind) for (const k of it.kind === "gun" ? [ "dmg", "dmgHead", "rof" ] : [ "desc" ]) if (d0[k] != null) it[k] = d0[k];
+    }
     if (it.kind === "gun" && o.mods) {
       it.mods = {};
       for (const s in o.mods) {
         const m = I.restore(o.mods[s]);
         if (m) it.mods[s] = m;
       }
-      I.applyMods(it);
+      const sp = I.applyMods(it);
+      if (sp) spillN(I.def(sp.name), sp.ammo);
     }
     return it;
   };
@@ -345,6 +391,111 @@
       for (const s in it.mods) if (it.mods[s]) o.mods[s] = I.dump(it.mods[s]);
     }
     return o;
+  };
+  I.magBack = function(o) {
+    const R = {
+      mags: 0,
+      guns: 0,
+      rounds: 0,
+      money: 0,
+      ammo: [],
+      parts: []
+    }, T = SX.OLD_GMAGS || {};
+    const isM = x => !!x && typeof x === "object" && x.kind === "gmag";
+    const give = (cal, at, n) => {
+      n = Math.floor(+n || 0);
+      if (n > 0 && I.MAGS[cal]) {
+        R.ammo.push([ cal, typeof at === "string" ? at : "", n ]);
+        R.rounds += n;
+      }
+    };
+    const shell = m => {
+      R.mags++;
+      const q = T[m.name];
+      if (!m.gift && q && q[1] > 0) R.money += q[1];
+    };
+    const modsOf = m => m.mods && typeof m.mods === "object" ? Object.keys(m.mods).map(s => [ s, m.mods[s] ]).filter(q => q[1] && typeof q[1] === "object") : [];
+    const drop = m => {
+      shell(m);
+      give(m.caliber || (T[m.name] || [])[0], m.ammoType, m.ammo);
+      for (const q of modsOf(m)) R.parts.push(q[1]);
+    };
+    const gun = g => {
+      const m = g.magIn;
+      delete g.magIn;
+      R.guns++;
+      if (isM(m)) {
+        shell(m);
+        give(g.caliber || m.caliber, m.ammoType, m.ammo);
+        for (const [s, p] of modsOf(m)) {
+          if (!g.mods || typeof g.mods !== "object") g.mods = {};
+          if (!g.mods[s]) g.mods[s] = p; else R.parts.push(p);
+        }
+      }
+      const a = Math.max(0, g.ammo | 0);
+      g.ammo = 0;
+      I.applyMods(g);
+      const ms = Math.max(1, g.magSize | 0);
+      if (a > ms) {
+        give(g.caliber, I.typeOf(g), a - ms);
+        g.ammo = ms;
+      } else g.ammo = a;
+    };
+    const walk = (x, d) => {
+      if (!x || typeof x !== "object" || d > 40) return;
+      if (Array.isArray(x)) {
+        for (let i = x.length - 1; i >= 0; i--) {
+          const e = x[i];
+          if (isM(e)) {
+            drop(e);
+            x.splice(i, 1);
+          } else if (e && typeof e === "object" && isM(e.it)) {
+            drop(e.it);
+            x.splice(i, 1);
+          }
+        }
+        for (const e of x) walk(e, d + 1);
+        return;
+      }
+      if (x.kind === "gun" && Object.prototype.hasOwnProperty.call(x, "magIn")) gun(x);
+      for (const k of Object.keys(x)) {
+        const v = x[k];
+        if (isM(v)) {
+          drop(v);
+          delete x[k];
+        } else walk(v, d + 1);
+      }
+    };
+    walk(o, 0);
+    return R;
+  };
+  I.magBackGive = function(R, s) {
+    let floor = 0;
+    const put = it => {
+      if (!(s && s.stash && I.putFill(s.stash, it))) {
+        if (SX.home && SX.home.dropLoose) SX.home.dropLoose(it);
+        floor++;
+      }
+    };
+    for (const [cal, at, n0] of R && R.ammo || []) {
+      const d = I.def(I.magFor(cal, at));
+      if (!d || !d.cap) continue;
+      for (let n = n0; n > 0; ) {
+        const k = Math.min(d.cap, n), m = I.mk(d, {
+          ammo: k
+        });
+        if (!m) break;
+        I.setType(m, d.ammoType);
+        put(m);
+        n -= k;
+      }
+    }
+    for (const p of R && R.parts || []) {
+      const m = I.restore(p);
+      if (m) put(m);
+    }
+    if (R && R.money > 0 && s) s.money = (+s.money || 0) + R.money;
+    return floor;
   };
   I.modsOf = g => g && g.mods ? SX.PART_SLOTS.map(s => g.mods[s]).filter(Boolean) : [];
   const FX1 = [ "mag", "reload", "bloom", "kick", "ads", "hip", "move", "rate", "noise", "flash", "choke", "look" ];
@@ -618,6 +769,10 @@
     if (!it) return 0;
     let w = KG[it.kind] != null ? KG[it.kind] : .15 * it.w * it.h + (/통|병|캔|항아리|벽돌|두꺼비|김치/.test(it.name) ? .6 : 0);
     if (it.kg != null) w = it.kg;
+    {
+      const rk = ((SX.ROUND_KG || {})[it.caliber] || 0) * Math.max(0, it.ammo | 0);
+      if (it.kind === "mag") w = rk; else if (it.kind === "gun") w += rk;
+    }
     if (I.isStack(it)) {
       const d = DEFS.get(it.name);
       w = (d.kg != null ? d.kg : w) * I.qty(it);
@@ -1183,38 +1338,26 @@
     }
     if (e.type === "scav") {
       for (const it of e.items || []) out.push(it);
-      const eat = e.armed && SX.actors && SX.actors.enemyAmmo ? SX.actors.enemyAmmo(e) : "";
-      if (e.armed && !e.boss && !e.named && rng.f() >= .6) {
-        const g0 = I.def(e.gun || SX.ENEMY_GUNS.pistol[0]);
-        const m = g0 && I.MAGS[g0.caliber] ? I.mk(I.magFor(g0.caliber, eat)) : null;
-        if (m) {
-          m.ammo = Math.max(1, Math.round(m.cap * (.1 + rng.f() * .3)));
+      const g = e.armed && SX.actors && SX.actors.enemyKit ? SX.actors.enemyKit(e) : null;
+      if (g) {
+        g.wear = e.boss ? 5 + rng.i(15) : 15 + rng.i(35);
+        g.ammo = Math.max(0, Math.min(g.magSize, g.ammo | 0));
+        out.push(g);
+        const bn = I.magFor(g.caliber, I.typeOf(g));
+        let n = Math.max(0, e.res | 0);
+        while (n > 0 && bn) {
+          const m = I.mk(bn);
+          if (!m) break;
+          const t = Math.min(m.cap || n, n);
+          m.ammo = t;
+          n -= t;
           out.push(m);
         }
-      } else if (e.armed) {
-        const rifle = rng.f() < .25, g = I.mk(e.gun || rng.pick(SX.ENEMY_GUNS[rifle ? "rifle" : "pistol"]));
-        g.ammo = Math.min(g.magSize, Math.max(1, Math.ceil(g.magSize * (.1 + rng.f() * .3))));
-        g.wear = e.boss ? 5 + rng.i(15) : 15 + rng.i(35);
-        for (const n of e.gunMods || []) {
-          const m = I.mk(n);
-          if (m) I.attach(g, m);
-        }
-        if (g.ammo > g.magSize) g.ammo = g.magSize;
-        I.setType(g, eat);
-        out.push(g);
-        if (rng.f() < (e.boss ? 1 : .6)) {
-          const m = I.mk(I.MAGS[g.caliber] ? I.magFor(g.caliber, eat) : "9mm 탄창");
-          if (m && !e.boss) m.ammo = Math.max(1, Math.round(m.cap * (.35 + rng.f() * .65)));
-          if (m) out.push(m);
-        }
       }
-      if (e.hasArmor && !e.boss && (headshot || rng.f() < .25)) {
-        const n = SX.pickArmor ? SX.pickArmor(rng, "armor", ctx && ctx.building && ctx.building.diff || 2) : "방탄조끼", d = I.def(n);
-        out.push(I.mk(n, {
-          armor: Math.max(5, Math.round((d ? d.armor : 45) * (.3 + rng.f() * .45)))
-        }));
-      }
-      if (rng.f() < .06) out.push(I.mk("수류탄"));
+      for (const x of [ e.vest, e.helmet, e.rig ]) if (x && typeof x === "object" && x.name) out.push(x);
+      for (const x of e.meds || []) if (x) out.push(x);
+      for (let k = 0; k < (e.nadeN | 0); k++) out.push(I.mk("수류탄"));
+      if (e.melee && typeof e.melee === "object" && out.indexOf(e.melee) < 0) out.push(e.melee);
       const big = !!(e.boss || e.named);
       let gad = false;
       {
@@ -1258,7 +1401,7 @@
   I.starterKit = function() {
     const k = I.newKit();
     k.w1 = I.mk("사제 파이프 권총");
-    const m0 = I.mk("9mm 탄창");
+    const m0 = I.mk("9mm 탄 묶음");
     m0.ammo = 12;
     I.put(k.rig.grid, m0);
     I.put(k.rig.grid, I.mk("붕대"));
@@ -1379,7 +1522,7 @@
     if (slot === "nvg") return it.kind === "nvg";
     return false;
   };
-  I.armorBlocks = c => c >= 6 ? "무엇이든" : [ "근접", "권총탄·산탄", "파편", "5.56 소총탄", "7.62 저격탄" ].slice(0, c).join("·");
+  I.armorBlocks = c => [ "근접 반쯤", "근접·권총탄·산탄 반쯤", "권총탄·산탄(근접·파편 반쯤)", "권총탄·산탄·파편(근접·5.56 반쯤)", "권총탄·산탄·파편·5.56(근접·7.62 반쯤)", "권총탄·산탄·파편·5.56·7.62(근접 반쯤)" ][Math.max(1, Math.min(6, c | 0)) - 1];
   I.SLOT_NAMES = {
     w1: "주무기",
     w2: "보조무기",
@@ -1500,7 +1643,7 @@
       };
       return null;
     };
-    for (const t of [ cur != null ? cur : I.typeOf(g), "", "hp", "ap" ].filter((t, i, a) => a.indexOf(t) === i)) {
+    for (const t of [ cur != null ? cur : I.typeOf(g) ].concat(SX.ammoTypesOf ? SX.ammoTypesOf(g.caliber) : [ "", "hp", "ap" ]).filter((t, i, a) => a.indexOf(t) === i)) {
       const p = plan(t, cur != null && t !== cur ? g.magSize || 0 : need);
       if (!p) continue;
       if (cur != null && t !== cur) p.swap = true;
@@ -1616,7 +1759,7 @@
       fail: []
     };
     if (!g) return out;
-    for (const cal of Object.keys(SX.AMMO_BOX || {})) for (const at of [ "", "ap", "hp" ]) {
+    for (const cal of Object.keys(SX.AMMO_BOX || {})) for (const at of SX.ammoTypesOf ? SX.ammoTypesOf(cal) : [ "", "ap", "hp" ]) {
       const bd = I.def(I.magFor(cal, at, true));
       if (!bd || I.typeOf(bd) !== at) continue;
       const mags = g.list.map(e => e.it).filter(m => m.kind === "mag" && m.caliber === cal && m.ammo > 0 && I.typeOf(m) === at);
@@ -1685,22 +1828,22 @@
   const pc = m => Math.round(Math.abs(1 - m) * 100) + "%";
   const THREATS = [ [ "근접", 1 ], [ "9mm·산탄", 2 ], [ "폭발", 3 ], [ "5.56mm", 4 ], [ "7.62mm", 5 ] ];
   function typeLines(cal, at) {
-    const A = SX.actors, T = (SX.AMMO_TYPES || {})[at], out = [];
+    const A = SX.actors, S = SX.ammoSpec && SX.ammoSpec(cal, at) || {}, out = [];
     if (!A || !A.penOf) return out;
+    const typed = !!at && (SX.ammoOk ? SX.ammoOk(cal, at) : false);
     const pct = v => Math.round(v * 100) + "%", ar = (a, b) => at ? a + " → " + b : b;
-    const p0 = A.penOf(cal, ""), p = A.penOf(cal, at), cs = pp => pp >= 6 ? "6등급 방탄만 막습니다" : pp <= 1 ? "1등급(방검복)부터 모든 방탄이 막습니다" : pp + "등급 이상 방탄이 막습니다";
-    if (T && T.dmg > 1) out.push("방탄이 없는 곳(맨몸 · 감염체 · 들개) 피해 " + pct(T.dmg));
-    out.push("사람 방탄을 뚫는 힘 " + ar(p0, p) + " — " + cs(p) + "(막으면 몸 25% · 머리 20%만 들어갑니다)");
-    out.push("방탄복 입은 약탈자 몸통 " + ar(pct(A.vestFactor(cal, "")), pct(A.vestFactor(cal, at))) + " · 방탄모 쓴 적 치명타 " + ar(pct(A.helmFactor("")), pct(A.helmFactor(at))));
-    if (T && T.dmg < 1) out.push("방탄이 없는 곳(맨몸 · 감염체 · 들개) 피해 " + pct(T.dmg));
-    if (at === "hp" && cal === "12게이지" && SX.SLUG) {
-      const S = SX.SLUG, g = n => {
+    const p0 = A.penOf(cal, ""), p = A.penOf(cal, at), cs = pp => pp >= 7 ? "6등급 방탄도 85% 뚫습니다" : pp >= 6 ? "6등급 방탄도 반쯤만 막습니다" : pp + 1 + "등급 이상 방탄이 막습니다";
+    if (typed && SX.ammoFxText) out.push(SX.ammoFxText(cal, at));
+    out.push("사람 방탄을 뚫는 힘 " + ar(p0, p) + " — " + cs(p) + "(같은 등급이면 55% · 한 등급 높으면 28%만 들어갑니다)");
+    if (typed && S.ad != null && S.ad !== 1) out.push("방탄을 깎는 몫 " + pct(S.ad));
+    if (typed && S.lump && cal === "12게이지" && SX.SLUG) {
+      const L = SX.SLUG, kk = Math.round(L.k * S.lump * 100) / 100, g = n => {
         const d = I.def(n);
-        return d ? n + " " + Math.round(d.dmg * d.pellets * S.k) : "";
+        return d ? n + " " + Math.round(d.dmg * d.pellets * kk * (S.dm || 1)) : "";
       };
-      out.push("알갱이 대신 한 덩어리 — 피해 = 알갱이 하나 × 알갱이 수 × " + S.k + "(" + [ "엽총", "USAS-12 산탄총", "사제 산탄총" ].map(g).filter(Boolean).join(" · ") + ") · 사거리 26 → " + S.range + "칸 · 멀어져도 덜 약해집니다(24칸에서 25% → " + pct(Math.max(.25, 1 - 24 / S.falloff)) + ")");
+      out.push("알갱이 대신 한 덩어리 — 피해 = 알갱이 하나 × 알갱이 수 × " + kk + "(" + [ "엽총", "USAS-12 산탄총", "사제 산탄총" ].map(g).filter(Boolean).join(" · ") + ") · 사거리 26 → " + L.range + "칸 · 멀어져도 덜 약해집니다(24칸에서 25% → " + pct(Math.max(.25, 1 - 24 / L.falloff)) + ")");
     }
-    if (T) out.push("값은 보통탄의 " + T.val + "배");
+    if (typed && S.val) out.push("값은 보통탄의 " + S.val + "배");
     return out;
   }
   I.moreLines = function(it) {
@@ -1793,23 +1936,22 @@
       const cls = it.cls || d.cls, hd = kind === "helmet";
       if (cls) {
         sec(hd ? "머리에 맞을 때 받는 피해" : "몸에 맞을 때 받는 피해");
-        L.push(THREATS.map(t => t[0] + " " + (cls >= t[1] ? hd ? 20 : 25 : Math.min(100, 50 + 15 * (t[1] - cls))) + "%").join(" · "));
-        L.push("내구가 30% 아래로 닳으면 한 등급 낮게 막고, 0이 되면 못 막습니다 · 센 탄을 막을수록 많이 닳습니다");
+        if (A && A.penHit) L.push(THREATS.map(t => t[0] + " " + Math.round(A.penHit(cls, 1, 1, 100, t[1], 1, t[1] === 1).dmg) + "%").join(" · "));
+        L.push("내구가 50% 아래면 한 등급, 20% 아래면 두 등급 낮게 막고, 0이 되면 못 막습니다 · 센 탄일수록 많이 닳습니다");
         if (hd) L.push("머리에 맞을 때만 막습니다(적이 머리를 맞히는 것은 22% · 피해 2배)");
         L.push("방어구상에서 고치거나(고칠 때마다 최대 내구 −10%) 판 안에서 방탄 수리 키트로 채웁니다");
       }
     }
     if (kind === "gun") {
-      const at = I.typeOf(it), slug = at === "hp" && it.pellets && SX.SLUG, rpm = Math.round(60 / it.rof), ap = A && A.vestFactor ? A.vestFactor(it.caliber, at) : null;
+      const at = I.typeOf(it), AS = SX.ammoSpec && SX.ammoSpec(it.caliber, at) || {}, lk = it.pellets && SX.ammoLump ? SX.ammoLump(it.caliber, at) : 0, slug = lk > 0 && SX.SLUG, dk = AS.dm || 1, rd = v => dk === 1 ? v : Math.round(v * dk), rpm = Math.round(60 / it.rof);
       sec("쏘면");
-      if (slug) L.push("슬러그 한 덩어리 — 피해 " + Math.round(it.dmg * it.pellets * slug.k) + " · 멀수록 약해집니다(" + slug.falloff + "칸에서 25%) · 사거리 " + slug.range + "칸"); else if (it.pellets) L.push("알갱이 " + it.pellets + "개 × 피해 " + it.dmg + " · 멀수록 약해집니다(" + (d.falloff || 24) + "칸에서 25%) · 사거리 26칸"); else L.push("한 발 피해 " + it.dmg + " · 치명타 " + (it.dmgHead || d.dmgHead) + " · 사거리 44칸");
-      L.push("치명타는 조준 사격 25% · 그냥 쏘기 10% — 헬멧 쓴 적에게는 치명타 피해가 " + (A && A.helmFactor ? Math.round(A.helmFactor(at) * 100) : 45) + "%만");
+      if (slug) L.push(I.typeName(it.caliber, at) + " 한 덩어리 — 피해 " + Math.round(it.dmg * it.pellets * slug.k * lk * dk) + " · 멀수록 약해집니다(" + slug.falloff + "칸에서 25%) · 사거리 " + slug.range + "칸"); else if (it.pellets && AS.range) L.push("알갱이 " + it.pellets + "개 × 피해 " + rd(it.dmg) + " · 멀수록 약해집니다(" + (d.falloff || 24) + "칸에서 25%) · 사거리 " + AS.range + "칸"); else if (it.pellets) L.push("알갱이 " + it.pellets + "개 × 피해 " + it.dmg + " · 멀수록 약해집니다(" + (d.falloff || 24) + "칸에서 25%) · 사거리 26칸"); else L.push("한 발 피해 " + rd(it.dmg) + " · 치명타 " + rd(it.dmgHead || d.dmgHead) + " · 사거리 44칸");
+      L.push("치명타는 조준 사격 25% · 그냥 쏘기 10%");
       L.push(it.auto ? "누르고 있으면 계속 나갑니다(1분에 " + rpm + "발)" : "한 번 누를 때 한 발(1분에 " + rpm + "발까지)");
-      if (ap != null && ap < 1) L.push("방탄복 입은 적에게는 몸 피해가 " + Math.round(ap * 100) + "%만 들어갑니다(치명타는 그대로)");
       L.push(it.quiet ? "총소리는 7칸까지 들립니다(소음)" : "총소리는 30칸까지 들립니다 — 소음기를 달면 7칸");
       sec("탄 · 장전");
       L.push(it.caliber + " — " + D.mags.filter(m => m.caliber === it.caliber && !m.ammoType).map(m => m.name).join(" · "));
-      L.push("탄 종류 — " + [ "", "ap", "hp" ].map(t => I.typeName(it.caliber, t)).join(" · ") + "(탄창마다 한 종류) · 지금 든 탄: " + I.typeName(it.caliber, at) + " " + (it.ammo | 0) + "발");
+      L.push("탄 종류 — " + (SX.ammoTypesOf ? SX.ammoTypesOf(it.caliber) : [ "", "ap", "hp" ]).map(t => I.typeName(it.caliber, t)).join(" · ") + "(탄창마다 한 종류) · 지금 든 탄: " + I.typeName(it.caliber, at) + " " + (it.ammo | 0) + "발");
       if (at) for (const s of typeLines(it.caliber, at)) L.push(s);
       L.push("장전 " + tS(it.reload || 1.3) + "(리그에 든 탄창) · 가방에서 꺼내면 2배 · 다른 총의 탄을 빼 쓰면 3배");
       L.push("쏠수록 닳습니다 — 상태가 35% 아래면 가끔 걸리고 덜 정확합니다");
@@ -1842,7 +1984,7 @@
       const reach = Math.max(1.3, (it.reach || d.reach || 1.7) * .62), cr = A && A.meleeCrit ? A.meleeCrit() : .15;
       sec("휘두르면");
       L.push("피해 " + it.dmg + "(±15%) · 닿는 거리 " + reach.toFixed(1) + "칸 · 앞쪽 부채꼴 안 적을 모두 칩니다");
-      L.push("한 번 휘두르는 데 " + tS(it.cool || d.cool || .6) + " · 방탄복 입은 적에게는 70%");
+      L.push("한 번 휘두르는 데 " + tS(it.cool || d.cool || .6) + " · 방탄복 입은 적에게는 절반쯤");
       L.push("치명타 " + Math.round(cr * 1e3) / 10 + "%(피해 2.2배) — 주먹 싸움에서 이길수록 · 헬스장 샌드백 단계가 오를수록 오릅니다");
       L.push(key("melee") + "로 휘두릅니다");
     }
@@ -1955,13 +2097,53 @@
   I.cleanNick = s => [ ...String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f<>]/g, "").replace(/\s+/g, " ").trim() ].slice(0, I.NICK_MAX).join("");
   I.shownName = it => it && it.kind === "gun" && typeof it.nick === "string" && it.nick ? it.nick : it ? it.name : "";
   I.headHtml = it => "<h4 class='itHead'><span class='itName'>" + SX.esc(I.shownName(it)) + "</span>" + (I.shownName(it) !== it.name ? " <span class='small itReal'>(" + SX.esc(it.name) + ")</span>" : "") + "</h4>";
+  const SAFE_SKIP = {
+    name: 1,
+    nick: 1,
+    desc: 1,
+    room: 1
+  }, SAFE_RE = /[&<>"']/;
+  const safeVal = (v, dp) => {
+    if (typeof v === "string") return SAFE_RE.test(v) ? SX.esc(v) : v;
+    if (Array.isArray(v)) {
+      if (dp >= 4) return "";
+      let o = null;
+      for (let i = 0; i < v.length; i++) {
+        const w = safeVal(v[i], dp + 1);
+        if (w !== v[i]) {
+          if (!o) o = v.slice();
+          o[i] = w;
+        }
+      }
+      return o || v;
+    }
+    return v;
+  };
+  I.safeView = function(it) {
+    if (!it || typeof it !== "object") return it;
+    let need = Object.getPrototypeOf(it) !== Object.prototype;
+    if (!need) for (const k in it) {
+      if (!SAFE_SKIP[k] && safeVal(it[k], 0) !== it[k]) {
+        need = true;
+        break;
+      }
+    }
+    if (!need) return it;
+    const o = {};
+    for (const k in it) {
+      if (k === "__proto__") continue;
+      o[k] = SAFE_SKIP[k] ? it[k] : safeVal(it[k], 0);
+    }
+    return o;
+  };
   I.describe = function(it, atMarket, full) {
+    it = I.safeView(it);
     const L = [];
     const kindName = {
       part: "총 파츠 · " + ((SX.PART_SLOT_NAMES || {})[(SX.partDef ? SX.partDef(it) : it).slot] || ""),
       gun: "총",
       melee: "근접무기",
-      mag: it.box ? "탄 상자" : "탄창",
+      mag: it.box ? "탄 상자" : "탄 묶음",
       partbox: "파츠 상자",
       heal: "의약품",
       armor: "방탄복",
@@ -2013,8 +2195,8 @@
     if (it.kind === "mag") {
       L.push(it.caliber + " " + I.typeName(it.caliber, I.typeOf(it)) + " · " + (it.ammo || 0) + "/" + it.cap + "발" + (it.box ? " · 탄 상자(장전도 됩니다)" : ""));
       {
-        const at = I.typeOf(it), T = at && SX.AMMO_TYPES[at];
-        if (T) L.push(at === "ap" ? "<span class='good'>방탄 뚫는 힘 +1 · 방탄 없는 몸 " + Math.round(T.dmg * 100) + "%</span>" : "<span class='warn'>방탄 없는 몸 " + Math.round(T.dmg * 100) + "% · 방탄 뚫는 힘 −1</span>");
+        const at = I.typeOf(it);
+        if (at && SX.ammoFxText) L.push("<span class='" + (at === "hp" && it.caliber !== "12게이지" ? "warn" : "good") + "'>" + SX.ammoFxText(it.caliber, at) + "</span>");
       }
       if ((it.ammo | 0) >= 2) L.push("<span class='small'>우클릭으로 반씩 나눕니다" + (it.split ? " · 나눠 둔 탄창(저절로 안 합쳐집니다 — 끌어다 부으면 합쳐집니다)" : "") + "</span>");
     }

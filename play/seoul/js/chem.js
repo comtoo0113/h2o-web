@@ -1827,6 +1827,32 @@
       c.shWas = !!(fl & 2);
     }
   }
+  const GR = new Map, SPT = new Map, RQT = new Map;
+  CH.allow = function(from, f, x, y, r) {
+    const now = performance.now(), L = (GR.get(from) || []).filter(g => now - g.t < 2e4);
+    L.push({
+      f,
+      x: +x,
+      y: +y,
+      r: +r || 30,
+      t: now
+    });
+    if (L.length > 24) L.splice(0, L.length - 24);
+    GR.set(from, L);
+  };
+  function granted(from, f, x, y) {
+    const L = GR.get(from);
+    if (!L) return false;
+    const now = performance.now();
+    for (let i = 0; i < L.length; i++) {
+      const g = L[i];
+      if (g.f === f && now - g.t < 2e4 && Math.hypot(g.x - x, g.y - y) <= g.r) {
+        L.splice(i, 1);
+        return true;
+      }
+    }
+    return false;
+  }
   CH.onMsg = function(from, d) {
     if (!CH.on || !d) return;
     const R = R_();
@@ -1835,7 +1861,11 @@
     if (host) {
       if (typeof d.rq === "number") {
         const W = WORLDS.get(d.rq);
-        if (W) send({
+        if (!W) return;
+        const now = performance.now(), rk = from + ":" + W.f;
+        if (now - (RQT.get(rk) || -1e9) < 1e3) return;
+        RQT.set(rk, now);
+        send({
           f: W.f,
           full: 1,
           b: b64(diffBuf(W))
@@ -1845,7 +1875,16 @@
       if (d.act && typeof d.f === "number") {
         const lv = Rd().level, F = lv && lv.floors[d.f];
         if (!F) return;
-        if (d.act === "mo") CH.molotov(F, +d.x || 0, +d.y || 0); else if (d.act === "sp") CH.splash(F, +d.x || 0, +d.y || 0, Math.min(4, +d.r || TUNE.splashR));
+        const x = +d.x, y = +d.y;
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        if (d.act === "mo") {
+          if (granted(from, d.f, x, y)) CH.molotov(F, x, y);
+        } else if (d.act === "sp") {
+          const now = performance.now();
+          if (now - (SPT.get(from) || -1e9) < 400 || !(SX.coop && SX.coop.near && SX.coop.near(from, d.f, x, y, 12, false, true))) return;
+          SPT.set(from, now);
+          CH.splash(F, x, y, Math.max(0, Math.min(4, +d.r || TUNE.splashR)));
+        }
       }
       return;
     }
@@ -1863,7 +1902,7 @@
     if (Array.isArray(d.sp)) {
       const W = world(d.sp[0] | 0);
       if (W) {
-        const cx = d.sp[1] | 0, cy = d.sp[2] | 0, r = d.sp[3] | 0;
+        const cx = d.sp[1] | 0, cy = d.sp[2] | 0, r = Math.min(8, d.sp[3] | 0);
         for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) if (W.F.in(x, y) && (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r) {
           const i = y * W.w + x;
           W.wet[i] = 1;

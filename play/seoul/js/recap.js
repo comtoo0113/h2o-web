@@ -137,7 +137,7 @@
     return {
       mods: (Array.isArray(b.gunMods) ? b.gunMods : []).filter(x => typeof x === "string" && x).slice(0, 6),
       helm: b.helmet ? 1 : 0,
-      vest: b.hasArmor ? 1 : 0,
+      vest: b.vest ? 1 : 0,
       ehp: mx > 0 ? Math.max(0, Math.min(100, Math.round(100 * Math.max(0, +b.hp || 0) / mx))) : null
     };
   }
@@ -161,7 +161,7 @@
       dir: o.ang == null || !Number.isFinite(+o.ang) ? null : RC.arrow(+o.ang + Math.PI),
       dead: !!o.dead
     };
-    if (rec.cal && (o.at === "ap" || o.at === "hp")) rec.at = o.at;
+    if (rec.cal && typeof o.at === "string" && o.at && SX.AMMO_TYPES && Object.prototype.hasOwnProperty.call(SX.AMMO_TYPES, o.at)) rec.at = o.at;
     const e = oppOf(m);
     if (e != null) rec.e = e;
     if (o.down) rec.down = 1;
@@ -185,7 +185,7 @@
     P.d += rec.d;
     S.by[rec.n] = (S.by[rec.n] || 0) + rec.d;
     const L = RC.hits[RC.hits.length - 1];
-    if (L && rec.cal === SG && rec.at !== "hp" && L.cal === SG && L.at === rec.at && L.e === rec.e && L.w === rec.w && L.part !== "blast" && rec.part !== "blast" && !L.down === !rec.down && rec.t - (L.t0 != null ? L.t0 : L.t) <= .08) {
+    if (L && rec.cal === SG && !(SX.ammoLump && SX.ammoLump(SG, rec.at) > 0) && L.cal === SG && L.at === rec.at && L.e === rec.e && L.w === rec.w && L.part !== "blast" && rec.part !== "blast" && !L.down === !rec.down && rec.t - (L.t0 != null ? L.t0 : L.t) <= .08) {
       const hadHead = L.part === "head";
       if (!L.cnt) {
         L.cnt = 1;

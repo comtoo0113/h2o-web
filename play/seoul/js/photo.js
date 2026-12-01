@@ -121,6 +121,9 @@
     V.shx = 0;
     V.shy = 0;
     V.shakeA = 0;
+    if (V.kick) {
+      V.kick.x = V.kick.y = V.kick.vx = V.kick.vy = 0;
+    }
   };
   PH.src = function(V) {
     const z = PH.zoom, w = V.vw / z, h = V.vh / z;

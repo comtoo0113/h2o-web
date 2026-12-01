@@ -6,9 +6,9 @@
   const OLD = JSON.parse(JSON.stringify(SX.OLD_NAMES || {})), AMAG = JSON.parse(JSON.stringify(SX.AMMO_MAG || {}));
   const SLOTS = [ "w1", "w2", "melee", "armor", "helmet", "bag", "rig", "nvg" ];
   const MAGS = {
-    "9mm": "9mm 탄창",
-    "5.56mm": "5.56mm 탄창",
-    "7.62mm": "7.62mm 탄창",
+    "9mm": "9mm 탄 묶음",
+    "5.56mm": "5.56mm 탄 묶음",
+    "7.62mm": "7.62mm 탄 묶음",
     "12게이지": "12게이지 탄"
   };
   const STACK_MAX = 99999;
@@ -69,7 +69,9 @@
   };
   const ammoMag = (cal, at) => {
     const r = AMAG[cal];
-    return r ? r[at === "ap" || at === "hp" ? at : ""] || r[""] || null : null;
+    if (!r) return null;
+    const k = typeof at === "string" && at && Object.prototype.hasOwnProperty.call(r, at) ? at : "";
+    return r[k] || r[""] || null;
   };
   function roundVal(cal, at) {
     const md = defOf(ammoMag(cal, at) || MAGS[cal] || "");

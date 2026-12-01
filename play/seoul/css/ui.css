@@ -1880,6 +1880,9 @@ body.decoopen #hudFac, body.spec #hudFac { display: none; }
 #shopBody .facRow .facGet .fbN { min-width: 2ch; }
 #shopBody .facRow .facSell .fbN { min-width: 9.5ch; }
 #shopBody .facRow :is(.facUp, .facExt) .fbN { min-width: 10.5ch; }
+#shopBody .facRow .facCal .facCalB { padding: 0 calc(var(--u)*3); font-size: .9em; line-height: 1.4; margin-left: var(--u); }
+#panel .win[data-mk] #shopBody .facRow .facCal .facCalB:not(.netScr *) { --mk-ri: 1; }
+#panel .win:not([data-mk=paper]):not([data-mk=cloth]) #shopBody .facRow .facCal .facCalB.on { color: #000; background: #ffd76a; border-color: #000; }
 #shopBody .facTop .money { display: inline-block; min-width: 10.5ch; }
 
 #shopBody .alignList { display: grid; grid-template-columns: var(--alc, auto 1fr auto auto); align-content: start; }

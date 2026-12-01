@@ -12,11 +12,23 @@ syncTry();touch.addEventListener('change',syncTry);
 
 /* 사진 크게 보기 — .ph[data-big] 를 누르면. 같은 [data-gal] 묶음 안에서 앞뒤로 */
 const lb=document.createElement('div');lb.className='lb';lb.setAttribute('role','dialog');lb.setAttribute('aria-modal','true');
-lb.innerHTML='<img alt=""><p></p><button class="x" aria-label="닫기">×</button><button class="pv" aria-label="앞 사진">‹</button><button class="nx" aria-label="다음 사진">›</button>';
+lb.innerHTML='<div class="lb-f"><img alt=""></div><p></p><button class="x" aria-label="닫기">×</button><button class="pv" aria-label="앞 사진">‹</button><button class="nx" aria-label="다음 사진">›</button>';
 document.body.append(lb);
-const lbImg=lb.querySelector('img'),lbCap=lb.querySelector('p');
-let list=[],idx=0,back=null;
-function show(i){idx=(i+list.length)%list.length;const el=list[idx];lbImg.src=el.dataset.big;lbImg.alt=el.dataset.cap||'';lbCap.textContent=el.dataset.cap||'';
+const lbF=lb.querySelector('.lb-f'),lbImg=lb.querySelector('img'),lbCap=lb.querySelector('p');
+let list=[],idx=0,back=null,lbT=0,lbAt=0;
+/* 빈 틀 ⑤ — 누르면 바로 제 크기 틀(작은 사진이 받아져 있으면 그걸 먼저 깔고), 0.3초 안에 안 오면 옅은 물결, 큰 사진이 오면 서서히. 앞 사진은 바로 감춤 */
+function lbDone(){clearTimeout(lbT);const left=lbAt?400-(performance.now()-lbAt):0;
+  setTimeout(()=>{lbF.classList.remove('sk');lbImg.classList.add('in');lbF.setAttribute('aria-busy','false')},Math.max(0,left))}
+lbImg.addEventListener('load',()=>{if(lbImg.naturalWidth)lbF.style.setProperty('--r',lbImg.naturalWidth/lbImg.naturalHeight);lbDone()});
+lbImg.addEventListener('error',()=>{clearTimeout(lbT);lbF.classList.remove('sk');lbF.setAttribute('aria-busy','false')});
+function show(i){idx=(i+list.length)%list.length;const el=list[idx];
+  const th=el.querySelector('img'),ok=th&&th.complete&&th.naturalWidth;
+  clearTimeout(lbT);lbAt=0;lbF.classList.remove('sk');lbImg.classList.remove('in');
+  lbF.style.setProperty('--r',ok?th.naturalWidth/th.naturalHeight:16/9);
+  lbF.style.backgroundImage=ok?`url("${th.currentSrc||th.src}")`:'';
+  lbImg.src=el.dataset.big;lbImg.alt=el.dataset.cap||'';lbCap.textContent=el.dataset.cap||'';
+  if(lbImg.complete&&lbImg.naturalWidth){lbImg.style.transition='none';lbImg.classList.add('in');void lbImg.offsetWidth;lbImg.style.transition=''}
+  else{lbF.setAttribute('aria-busy','true');lbT=setTimeout(()=>{lbF.style.setProperty('--sk-d',-Math.round(performance.now()%1800)+'ms');lbF.classList.add('sk');lbAt=performance.now()},300)}
   lb.querySelector('.pv').style.display=lb.querySelector('.nx').style.display=list.length>1?'':'none'}
 function open(el){const grp=el.closest('[data-gal]')||document;list=[...grp.querySelectorAll('.ph[data-big]')];back=el;show(list.indexOf(el));
   lb.classList.add('open');document.body.classList.add('lb-open');lb.querySelector('.x').focus({preventScroll:true})}

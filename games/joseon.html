@@ -2,13 +2,15 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/; font-src 'self' https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/; img-src 'self' data:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>조선좀비 — H2O 게임즈</title>
+<title>조선좀비 | H2O 게임즈</title>
 <meta name="description" content="송장이 일어나는 조선 땅, 낫 한 자루로 길을 나서는 1인칭 판타지 생존 게임.">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css" integrity="sha384-2nNKoOPayicGa+aRguOQuiZP+RqQ4G3jalfDeOgftkKD7zBM2gJXTwcFqCZltdv0" crossorigin="anonymous">
 <link rel="stylesheet" href="../css/site.css">
 <script src="../js/space.js" defer></script>
 <script src="../js/site.js" defer></script>
+<script src="../js/sk.js" defer></script>
 </head>
 <body class="p-joseon">
 <nav class="nav"><a class="logo" href="../index.html"><i></i>H2O 게임즈</a><a class="m" href="../index.html">홈</a><a class="m" href="seoul.html">서울탈출</a><a class="m on" href="joseon.html">조선좀비</a><a class="m" href="tilt.html">기울기 볼</a><a class="m" href="../videos.html">영상</a><a class="m" href="../news.html">소식</a><a class="m" href="../about.html">만든 사람</a></nav>
@@ -19,7 +21,7 @@
   <div>
     <div class="kick">판타지 조선 · 1인칭</div>
     <h1>조선좀비</h1>
-    <p class="lead">송장이 일어나 걷는 조선 땅이에요. <b>낫 한 자루</b>로 마을을 나서, 산 넘고 물 건너 병의 뿌리를 찾아가요. 3D 세상을 도트처럼 그렸고, 칼과 창 같은 냉병기와 오행 술법으로 싸워요.</p>
+    <p class="lead">송장이 일어나 걷는 조선 땅이에요. <b>낫 한 자루</b>로 마을을 나서 산 넘고 물 건너 병의 뿌리를 찾아가요. 3D 세상을 도트처럼 그렸어요. 칼과 창 같은 냉병기와 오행 술법으로 싸워요.</p>
     <div class="tags"><em>1인칭</em><em>3D 도트풍</em><em>냉병기</em><em>오행 술법</em><em>같이 하기</em></div>
     <div class="state"><i></i>개발 중 · 이야기를 장마다 만들어 가는 중</div>
     <div class="try-row"><a class="btn try" href="../play/joseon/index.html" data-pc>게임 시식해보기</a></div>
@@ -57,7 +59,7 @@
 </section>
 
 <section class="sec" id="land" data-gal>
-  <div class="sec-h"><div class="kick">땅</div><h2>산 넘고, 물 건너라</h2><p>바위산과 산길, 논밭과 강이 이어진 한 장의 땅이에요. 작은 마을부터 큰 마을, 성벽 두른 읍내와 산성까지 걸어서, 말을 타고, 헤엄쳐서 가요.</p></div>
+  <div class="sec-h"><div class="kick">땅</div><h2>산 넘고 물 건너</h2><p>바위산과 산길, 논밭과 강이 이어진 한 장의 땅이에요. 작은 마을부터 큰 마을, 성벽 두른 읍내와 산성까지 걷거나 말을 타고, 헤엄쳐서도 가요.</p></div>
   <div class="split">
     <div class="grid" style="gap:16px">
       <div class="card">
@@ -72,7 +74,7 @@
         <h3>날씨와 불</h3>
         <ul class="dots">
           <li>비가 오면 등롱이 꺼져요. 횃불을 들고 어두운 길을 가요.</li>
-          <li>불이 붙으면 둘레로 번지고, 날씨가 바뀌어요.</li>
+          <li>불이 붙으면 둘레로 번져요. 날씨도 바뀌어요.</li>
           <li>성문과 마을 문은 낮에 열리고 밤에 닫혀요.</li>
         </ul>
       </div>
@@ -90,15 +92,15 @@
 </section>
 
 <section class="sec" id="village" data-gal>
-  <div class="sec-h"><div class="kick">마을살이</div><h2>낮엔 일하고, 밤엔 문을 걸어라</h2><p>마을 사람들은 낮에 들에서 일하고 밤엔 집으로 돌아가요. 좀비가 오면 숨어요.</p></div>
+  <div class="sec-h"><div class="kick">마을살이</div><h2>낮엔 일하고 밤엔 문을 건다</h2><p>마을 사람들은 낮에 들에서 일하고 밤엔 집으로 돌아가요. 좀비가 오면 숨어요.</p></div>
   <div class="grid g3">
     <div class="card">
       <h3>평판</h3>
-      <p>마을마다, 그리고 관아에 따로 평판이 쌓여요. 남의 상자를 훔치다 들키면 벌금을 물거나 옥에 갇히고, 속죄 일을 해서 갚아요. 한 일은 소문이 되어 퍼져요.</p>
+      <p>평판은 마을마다 따로 쌓이고, 관아에도 따로 쌓여요. 남의 상자를 훔치다 들키면 벌금을 물거나 옥에 갇혀요. 속죄 일을 해서 갚아요. 한 일은 소문으로 퍼져요.</p>
     </div>
     <div class="card">
       <h3>먹고 쉬기</h3>
-      <p>배가 고프면 밥을 먹고, 쌍화탕으로 기운을 차려요. 쉬고 나면 그날 한 일을 결산해요.</p>
+      <p>배가 고프면 밥을 먹고 쌍화탕으로 기운을 차려요. 쉬고 나면 그날 한 일을 결산해요.</p>
     </div>
     <div class="card">
       <h3>장과 대장간</h3>
@@ -116,7 +118,7 @@
     </div>
       <div class="grid g2">
         <div class="ph" data-big="../assets/joseon/map.webp" data-cap="큰 지도"><img src="../assets/joseon/map_s.webp" alt="큰 지도" loading="lazy"><span class="lab">큰 지도</span></div>
-        <div class="ph" data-big="../assets/joseon/inventory.webp" data-cap="봇짐 — 챙긴 물건"><img src="../assets/joseon/inventory_s.webp" alt="봇짐" loading="lazy"><span class="lab">봇짐</span></div>
+        <div class="ph" data-big="../assets/joseon/inventory.webp" data-cap="봇짐: 챙긴 물건"><img src="../assets/joseon/inventory_s.webp" alt="봇짐" loading="lazy"><span class="lab">봇짐</span></div>
       </div>
     </div>
     <div class="phs">
@@ -130,16 +132,16 @@
 </section>
 
 <section class="sec" id="fight" data-gal>
-  <div class="sec-h"><div class="kick">싸움</div><h2>막고, 튕기고, 벤다</h2></div>
+  <div class="sec-h"><div class="kick">싸움</div><h2>막고 튕겨 낸 뒤 벤다</h2></div>
   <div class="split rev">
     <div class="card">
       <ul class="dots">
-        <li>누르면 베고, 눌렀다 놓으면 힘 베기. 알아채지 못한 좀비의 등 뒤라면 단번에 쓰러뜨려요.</li>
-        <li>막다가 맞기 직전에 막으면 튕겨내요.</li>
-        <li>발차기로 밀어내고, 달리다 앉으면 굴러서 피해요.</li>
+        <li>누르면 베고 눌렀다 놓으면 힘 베기예요. 알아채지 못한 좀비의 등 뒤라면 단번에 쓰러뜨려요.</li>
+        <li>맞기 바로 직전에 막으면 튕겨내요.</li>
+        <li>발차기로 밀어내고 달리다 앉으면 굴러서 피해요.</li>
         <li>돌을 던져 소리로 꾀어요.</li>
         <li>말 위에서 창은 찌르고, 칼은 말 오른쪽으로 베요.</li>
-        <li>무예는 셋 — 무기 기술 · 발차기 · 막는 세. 살수 · 사수 · 마병 · 몸닦기로 수련해요.</li>
+        <li>무예에는 무기 기술, 발차기, 막는 세가 있어요. 살수, 사수, 마병, 몸닦기로 수련해요.</li>
       </ul>
     </div>
     <div class="phs">
@@ -153,14 +155,14 @@
 </section>
 
 <section class="sec" id="weapons">
-  <div class="sec-h"><div class="kick">무기</div><h2>낫에서 쌍수도까지</h2><p>활이나 총은 없어요. 멀리 있는 적은 술법으로 상대해요. 무기는 장날에 사거나, 보스가 떨군 것을 주워요.</p></div>
+  <div class="sec-h"><div class="kick">무기</div><h2>낫에서 쌍수도까지</h2><p>활이나 총은 없어요. 멀리 있는 적은 술법으로 상대해요. 무기는 장날에 사거나 보스가 떨군 것을 주워요.</p></div>
   <div class="card">
     <div class="names"><span>낫<small>처음</small></span><span>도끼</span><span>쇠스랑</span><span>죽창</span><span>쇠메</span><span>낡은 환도</span><span>녹슨 환도</span><span>장창</span><span>쇠사슬</span><span>환도</span><span>쌍검</span><span>등패</span><span>사인검</span><span>월도</span><span>협도</span><span>쌍수도</span></div>
   </div>
 </section>
 
 <section class="sec" id="magic" data-gal>
-  <div class="sec-h"><div class="kick">술법</div><h2>다섯 갈래, 오행</h2><p>술법 칸 넷에 골라 담아 써요. 갈래마다 방위와 짐승이 있고, 서로 낳고 누르는 사이가 있어요.</p></div>
+  <div class="sec-h"><div class="kick">술법</div><h2>오행 다섯 갈래</h2><p>술법 칸 넷에 골라 담아 써요. 갈래마다 방위와 짐승이 있고 서로 낳고 누르는 사이가 있어요.</p></div>
   <div class="split">
     <div class="grid" style="gap:12px">
       <div class="card"><h3>목 · 나무 <small style="color:var(--faint);font-weight:400">동 · 청룡</small></h3><p>가시덩굴 · 쑥 기운 · 영등 바람</p></div>
@@ -172,7 +174,7 @@
     <div class="phs">
       <div class="ph vid"><video src="../assets/joseon/v_magic.mp4" poster="../assets/joseon/v_magic_p.webp" muted loop controls playsinline preload="metadata"></video><span class="lab">영상 · 술법</span></div>
       <div class="grid g2">
-        <div class="ph" data-big="../assets/joseon/magic.webp" data-cap="술법 — 백호 쇠 비"><img src="../assets/joseon/magic_s.webp" alt="술법" loading="lazy"><span class="lab">쇠 비</span></div>
+        <div class="ph" data-big="../assets/joseon/magic.webp" data-cap="술법: 백호 쇠 비"><img src="../assets/joseon/magic_s.webp" alt="술법" loading="lazy"><span class="lab">쇠 비</span></div>
         <div class="ph" data-big="../assets/joseon/skills.webp" data-cap="오행 술법 창"><img src="../assets/joseon/skills_s.webp" alt="술법 창" loading="lazy"><span class="lab">술법 창</span></div>
       </div>
     </div>
@@ -195,7 +197,7 @@
     </div>
     <div class="phs">
       <div class="ph vid"><video src="../assets/joseon/v_boss.mp4" poster="../assets/joseon/v_boss_p.webp" muted loop controls playsinline preload="metadata"></video><span class="lab">영상 · 보스 장수</span></div>
-      <div class="ph" data-big="../assets/joseon/boss_jangsu.webp" data-cap="보스 — 장수"><img src="../assets/joseon/boss_jangsu.webp" alt="보스 장수" loading="lazy"><span class="lab">장수</span></div>
+      <div class="ph" data-big="../assets/joseon/boss_jangsu.webp" data-cap="보스: 장수"><img src="../assets/joseon/boss_jangsu.webp" alt="보스 장수" loading="lazy"><span class="lab">장수</span></div>
     </div>
   </div>
 </section>
@@ -206,7 +208,7 @@
     <ul class="dots">
       <li>같은 세상에 여럿이 들어가 함께 싸워요.</li>
       <li>함께 들어온 사람도 방을 만든 사람과 똑같은 조건으로 해요.</li>
-      <li>쉬기는 모두에게 묻고, 다 같이 쉬어요.</li>
+      <li>쉴 때는 모두에게 묻고 다 같이 쉬어요.</li>
     </ul>
   </div>
 </section>
@@ -260,11 +262,11 @@
     <div class="ph" data-big="../assets/joseon/night_village.webp" data-cap="밤 마을"><img src="../assets/joseon/night_village_s.webp" alt="밤 마을" loading="lazy"><span class="lab">밤 마을</span></div>
     <div class="ph" data-big="../assets/joseon/night_street.webp" data-cap="밤 읍내 마당"><img src="../assets/joseon/night_street_s.webp" alt="밤 읍내" loading="lazy"><span class="lab">밤 읍내</span></div>
     <div class="ph" data-big="../assets/joseon/farm_fight.webp" data-cap="논밭에서 좀비와 싸움"><img src="../assets/joseon/farm_fight_s.webp" alt="논밭 싸움" loading="lazy"><span class="lab">논밭 싸움</span></div>
-    <div class="ph" data-big="../assets/joseon/magic.webp" data-cap="술법 — 백호 쇠 비"><img src="../assets/joseon/magic_s.webp" alt="술법" loading="lazy"><span class="lab">술법</span></div>
-    <div class="ph" data-big="../assets/joseon/boss_jangsu.webp" data-cap="보스 — 장수"><img src="../assets/joseon/boss_jangsu_s.webp" alt="장수" loading="lazy"><span class="lab">보스</span></div>
+    <div class="ph" data-big="../assets/joseon/magic.webp" data-cap="술법: 백호 쇠 비"><img src="../assets/joseon/magic_s.webp" alt="술법" loading="lazy"><span class="lab">술법</span></div>
+    <div class="ph" data-big="../assets/joseon/boss_jangsu.webp" data-cap="보스: 장수"><img src="../assets/joseon/boss_jangsu_s.webp" alt="장수" loading="lazy"><span class="lab">보스</span></div>
     <div class="ph" data-big="../assets/joseon/jail.webp" data-cap="포졸에게 붙잡혀 옥으로"><img src="../assets/joseon/jail_s.webp" alt="옥" loading="lazy"><span class="lab">옥</span></div>
     <div class="ph" data-big="../assets/joseon/map.webp" data-cap="큰 지도"><img src="../assets/joseon/map_s.webp" alt="큰 지도" loading="lazy"><span class="lab">지도</span></div>
-    <div class="ph" data-big="../assets/joseon/inventory.webp" data-cap="봇짐 — 챙긴 물건"><img src="../assets/joseon/inventory_s.webp" alt="봇짐" loading="lazy"><span class="lab">봇짐</span></div>
+    <div class="ph" data-big="../assets/joseon/inventory.webp" data-cap="봇짐: 챙긴 물건"><img src="../assets/joseon/inventory_s.webp" alt="봇짐" loading="lazy"><span class="lab">봇짐</span></div>
     <div class="ph" data-big="../assets/joseon/skills.webp" data-cap="오행 술법 창"><img src="../assets/joseon/skills_s.webp" alt="술법 창" loading="lazy"><span class="lab">술법 창</span></div>
     <div class="ph" data-big="../assets/joseon/talk.webp" data-cap="약방 의원과 이야기"><img src="../assets/joseon/talk_s.webp" alt="의원과 이야기" loading="lazy"><span class="lab">이야기</span></div>
   </div>

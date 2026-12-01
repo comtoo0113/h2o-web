@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-nCcrmLmjx3Rv/ASWFvAfnXPr2YxEO0TblE15hQ6eSQU='; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/; font-src 'self' https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/; img-src 'self' data:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-e5f1aFWjYonKlR7CykKkEbpVgYsThF4n6cp5zyKV9g4='; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/; font-src 'self' https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/; img-src 'self' data:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>소식 | H2O 게임즈</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css" integrity="sha384-2nNKoOPayicGa+aRguOQuiZP+RqQ4G3jalfDeOgftkKD7zBM2gJXTwcFqCZltdv0" crossorigin="anonymous">
@@ -10,6 +10,7 @@
 <script src="js/space.js" defer></script>
 <script src="js/site.js" defer></script>
 <script src="js/seoul_news.js" defer></script>
+<script src="js/joseon_news.js" defer></script>
 </head>
 <body class="p-news">
 <nav class="nav"><a class="logo" href="index.html"><i></i>H2O 게임즈</a><a class="m" href="index.html">홈</a><a class="m" href="games/seoul.html">서울탈출</a><a class="m" href="games/joseon.html">조선좀비</a><a class="m" href="games/tilt.html">기울기 볼</a><a class="m" href="videos.html">영상</a><a class="m on" href="news.html">소식</a><a class="m" href="about.html">만든 사람</a></nav>
@@ -28,7 +29,8 @@
   </section>
 
   <section class="sec" id="joseon">
-    <div class="sec-h"><div class="kick">조선좀비</div><h2>개발 중</h2><p>소식 글은 아직 없어요.</p></div>
+    <div class="sec-h"><div class="kick">조선좀비</div><h2>고친 것과 더한 것</h2><p id="jnone">소식 글은 아직 없어요.</p></div>
+    <div id="jnews"></div>
   </section>
 
   <section class="sec" id="tilt">
@@ -40,6 +42,7 @@
 <script>
 addEventListener('DOMContentLoaded',function(){
   if(window.renderNews&&window.SEOUL_NEWS)renderNews(document.getElementById('news'),SEOUL_NEWS,15);
+  if(window.renderNews&&window.JOSEON_NEWS&&JOSEON_NEWS.length){document.getElementById('jnone').remove();renderNews(document.getElementById('jnews'),JOSEON_NEWS,10,'개')}
 });
 </script>
 </body>

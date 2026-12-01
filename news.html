@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-e5f1aFWjYonKlR7CykKkEbpVgYsThF4n6cp5zyKV9g4='; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/; font-src 'self' https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/; img-src 'self' data:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-qTR8bmnyjGMRps840r6QyGyJtRBykGLFrg4k4cqfQ4c='; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/; font-src 'self' https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/; img-src 'self' data:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>소식 | H2O 게임즈</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css" integrity="sha384-2nNKoOPayicGa+aRguOQuiZP+RqQ4G3jalfDeOgftkKD7zBM2gJXTwcFqCZltdv0" crossorigin="anonymous">
@@ -42,7 +42,7 @@
 <script>
 addEventListener('DOMContentLoaded',function(){
   if(window.renderNews&&window.SEOUL_NEWS)renderNews(document.getElementById('news'),SEOUL_NEWS,15);
-  if(window.renderNews&&window.JOSEON_NEWS&&JOSEON_NEWS.length){document.getElementById('jnone').remove();renderNews(document.getElementById('jnews'),JOSEON_NEWS,10,'개')}
+  if(window.renderNews&&window.JOSEON_NEWS&&JOSEON_NEWS.length){document.getElementById('jnone').remove();renderNews(document.getElementById('jnews'),JOSEON_NEWS,10)}
 });
 </script>
 </body>

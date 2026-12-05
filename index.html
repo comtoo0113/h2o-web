@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-UdYGh24XGUMYGlygIsBWpfvXJKPaFLRNSeV5auQjsP4='; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/; font-src 'self' https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/; img-src 'self' data:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iGtUTourLx7DRSkJMn3qqSE5R7bqVd4mrrCs4t7VGdE='; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/; font-src 'self' https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/; img-src 'self' data:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>H2O 게임즈 | 혼자 만드는 게임들</title>
 <meta name="description" content="혼자 만드는 게임 셋. 도트 생존 게임 서울탈출, 1인칭 조선 판타지 조선좀비, 어르신과 어린이를 위한 협동 게임 기울기 볼.">
@@ -274,7 +274,7 @@ let html='', base=0;
 for(let j=-5;j<=5;j++)html+=`<div class="ringc" data-y="${j*DYH}" style="width:${2*R}px;height:${2*R}px;left:${-R}px;top:${-R}px"></div>`;
 for(let j=0;j<16;j++)html+=`<div class="rib" data-a="${j*22.5+11.25}"></div>`;
 for(let s=0;s<POOL;s++){const p=P[s%N];html+=`<div class="panel" data-i="${s}" style="--pc:var(--${p.c})"><span class="num">${String(s%N+1).padStart(2,'0')}</span><small>${p.k}</small><h4>${p.t}</h4>`+
-  (p.p?`<p>${p.p}</p>`:'')+(p.shot?`<div class="shot"><img src="${p.shot}" alt="" draggable="false"></div>`:'')+(p.tags?`<div class="tags">${p.tags.map(t=>`<em>${t}</em>`).join('')}</div>`:'')+(p.play?(p.soon?`<span class="play soon">게임 시식해보기 · 잠시 닫음</span>`:`<a class="play" href="${p.play}"${p.pc?` data-pc="${p.play}"`:''}>게임 시식해보기</a>`):'')+`<span class="more">자세히 보기 →</span></div>`}
+  (p.p?`<p>${p.p}</p>`:'')+(p.shot?`<div class="shot"><img src="${p.shot}" alt="" draggable="false"></div>`:'')+(p.tags?`<div class="tags">${p.tags.map(t=>`<em>${t}</em>`).join('')}</div>`:'')+(p.play?(p.soon?`<span class="play soon">게임 시식해보기 · 임시 휴업</span>`:`<a class="play" href="${p.play}"${p.pc?` data-pc="${p.play}"`:''}>게임 시식해보기</a>`):'')+`<span class="more">자세히 보기 →</span></div>`}
 cyl.innerHTML=html;
 /* 폰 · 키보드 없는 태블릿(터치만)에선 PC 게임(서울탈출 · 조선좀비, pc:1) 시식 단추를 막고 글을 바꿈 — 기울기 볼은 그대로 */
 const TOUCH=matchMedia('(hover: none) and (pointer: coarse)');
@@ -317,7 +317,7 @@ function openDetail(n){
   dlg.querySelector('.dlg-lead').textContent=d.lead;
   {const ul=dlg.querySelector('.dlg-txt ul');ul.textContent='';for(const s of d.pts){const li=document.createElement('li'),k=s.indexOf(' — ');if(k>0){const b=document.createElement('b');b.textContent=s.slice(0,k);li.append(b,'\u2002'+s.slice(k+3))}else li.textContent=s;ul.append(li)}}
   const go=dlg.querySelector('.dlg-go:not(.dlg-play)');go.href=p.link;go.textContent=p.lt+' →';
-  const pl=dlg.querySelector('.dlg-play');pl.hidden=!p.play;if(p.play){pl.classList.toggle('soon',!!p.soon);if(p.soon){pl.classList.remove('pc-off');pl.removeAttribute('href');pl.setAttribute('aria-disabled','true');pl.textContent='게임 시식해보기 · 잠시 닫음'}else setPlay(pl,p.play,p.pc)}
+  const pl=dlg.querySelector('.dlg-play');pl.hidden=!p.play;if(p.play){pl.classList.toggle('soon',!!p.soon);if(p.soon){pl.classList.remove('pc-off');pl.removeAttribute('href');pl.setAttribute('aria-disabled','true');pl.textContent='게임 시식해보기 · 임시 휴업'}else setPlay(pl,p.play,p.pc)}
   dlg.querySelector('.dlg-txt .tags').innerHTML=(p.tags||[]).map(t=>`<em>${t}</em>`).join('');
   dlg.classList.add('open');dlgOpen=true;document.body.style.overflow='hidden';dlgBox.scrollTop=0;
   {const mv=dlg.querySelector('.dlg-main video[autoplay]');if(mv)mv.play().catch(()=>{});}
@@ -589,7 +589,7 @@ let MSAY='옆으로 넘겨 보세요.';
 const mtext=t=>t.replace('휠을 내려 원기둥을 돌려 보세요.',MSAY).replace(/<br>/g,' ');
 const mcardHTML=(p,n)=>`<span class="num">${String(n+1).padStart(2,'0')}</span><small>${p.k}</small><h4>${p.t}</h4>`+
   (p.p?`<p>${mtext(p.p)}</p>`:'')+(p.shot?`<div class="shot"><img src="${p.shot}" alt="" draggable="false"></div>`:'')+(p.tags?`<div class="tags">${p.tags.map(t=>`<em>${t}</em>`).join('')}</div>`:'')+
-  `<div class="mfoot">`+(p.play?(p.soon?`<span class="play soon">게임 시식해보기 · 잠시 닫음</span>`:`<a class="play" href="${p.play}"${p.pc?` data-pc="${p.play}"`:''}>게임 시식해보기</a>`):'')+`<span class="more">자세히 보기 →</span></div>`;
+  `<div class="mfoot">`+(p.play?(p.soon?`<span class="play soon">게임 시식해보기 · 임시 휴업</span>`:`<a class="play" href="${p.play}"${p.pc?` data-pc="${p.play}"`:''}>게임 시식해보기</a>`):'')+`<span class="more">자세히 보기 →</span></div>`;
 if(MOB){
   /* 상세 창: 맨 위에서 끌어내리면 닫힘 */
   let sd=null;

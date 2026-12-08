@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Gm9cJIfVKEFfG0l3uv1Px1wVYOzlw511+UgvHJc+cjc='; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/; font-src 'self' https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/; img-src 'self' data:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-sZmYuioLkDVVZuO7cp0B8EaAfj5ilnNB4z9YRiIy6o8='; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/; font-src 'self' https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/; img-src 'self' data:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>H2O 게임즈 | 혼자 만드는 게임들</title>
 <meta name="description" content="혼자 만드는 게임 셋. 도트 생존 게임 서울탈출, 1인칭 조선 판타지 조선좀비, 어르신과 어린이를 위한 협동 게임 기울기 볼.">
@@ -209,7 +209,7 @@ canvas.fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
     <div class="count"><b id="cnum">01</b><span>/ 08</span><p id="cname">처음</p></div>
     <div class="side" id="side"></div>
     <div class="hint"><i></i>휠을 내려 돌리고 카드를 눌러 보세요</div>
-    <div class="foot-mini">화면은 모두 개발 중 모습이라 바뀔 수 있어요<br>글꼴 Pretendard (SIL OFL 1.1)</div>
+    <div class="foot-mini">개발 중인 게임 화면은 바뀔 수 있어요<br>글꼴 Pretendard (SIL OFL 1.1)</div>
   
 <div class="dlg" id="dlg">
   <div class="dlg-bg"></div>
@@ -218,7 +218,7 @@ canvas.fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
     <div class="dlg-media"><div class="dlg-main"></div><div class="dlg-th"></div></div>
     <div class="dlg-txt"><small></small><h3></h3><p class="dlg-lead"></p><ul></ul><div class="tags"></div>
       <div class="dlg-acts"><a class="dlg-go dlg-play" href="#"></a><a class="dlg-go" href="#"></a></div>
-      <p class="dlg-note">화면은 개발 중 모습이라 바뀔 수 있어요. 영상은 소리 없이 실었어요.</p></div>
+      <p class="dlg-note">개발 중인 게임 화면은 바뀔 수 있어요. 영상은 소리 없이 실었어요.</p></div>
   </div>
 </div>
 
@@ -251,7 +251,7 @@ const P=[
   d:{lead:'바위산과 산길, 논밭과 강, 작은 마을부터 성벽 두른 읍내까지 이어진 땅이에요.',
      pts:['장승 — 새긴 장승끼리 빠르게 오가요','말 — 사서 타고 휘파람으로 불러요. 말 위에서도 싸워요','불과 날씨 — 불은 번지고 등롱은 비에 꺼져요','밤 — 문이 닫히고 마을 사람은 집으로 들어가요'],
      media:[['i','assets/joseon/river','강'],['i','assets/joseon/sanseong','산성'],['i','assets/joseon/eupnae','읍내'],['i','assets/joseon/night_village','밤 마을']]}},
- {c:'c4',k:'어르신 · 어린이 협동 게임',t:'기울기 볼',p:'판을 기울여 공 열 개를 구멍에 넣으세요.<br>함께 맞추며 협동심을 길러요.',tags:['협동','태블릿 · 폰 · PC'],side:'기울기 볼',link:'games/tilt.html',lt:'기울기 볼 페이지',play:'play/tilt/index.html',soon:1,
+ {c:'c4',k:'어르신 · 어린이 협동 게임',t:'기울기 볼',p:'판을 기울여 공 열 개를 구멍에 넣으세요.<br>함께 맞추며 협동심을 길러요.',tags:['협동','태블릿 · 폰 · PC','개발 끝'],side:'기울기 볼',link:'games/tilt.html',lt:'기울기 볼 페이지',play:'play/tilt/index.html',
   d:{lead:'어르신과 어린이를 위해 만든 단순한 협동 게임이에요. 판을 기울여 공 열 개를 구멍 열 개에 모두 넣으면 끝나요. 기본은 태블릿이에요. 태블릿이나 폰은 손에 들고 기울이고, 없으면 PC에서 WASD나 화살표 키로도 할 수 있어요.',
      pts:['혼자 — 태블릿 · 폰은 손에 들고 기울이고, PC는 WASD와 화살표 키 둘 다 써도 돼요','둘이 — 한 사람은 WASD, 한 사람은 화살표 키. 같은 쪽이면 힘이 모이고 반대면 서로 지워져요','순위 — 빠른 기록 10개가 그 기기에 남아요'],
      media:[['i','assets/tilt/tilt','기운 판'],['i','assets/tilt/start','시작'],['i','assets/tilt/duo','둘이 하기'],['i','assets/tilt/menu','첫 화면']]}},

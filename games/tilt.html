@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/; font-src 'self' https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/; img-src 'self' data:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>기울기 볼 | H2O 게임즈</title>
-<meta name="description" content="어르신과 어린이를 위해 만든 단순한 협동 게임. 판을 기울여 공을 구멍에 넣어요. 태블릿이 기본이고, PC에서는 WASD와 화살표 키로도 할 수 있어요.">
+<meta name="description" content="어르신과 어린이를 위해 만든 단순한 협동 게임. 태블릿이나 폰을 기울여 공을 구멍에 넣어요. PC에서는 WASD나 화살표 키로도 할 수 있어요.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css" integrity="sha384-2nNKoOPayicGa+aRguOQuiZP+RqQ4G3jalfDeOgftkKD7zBM2gJXTwcFqCZltdv0" crossorigin="anonymous">
 <link rel="stylesheet" href="../css/site.css">
 <script src="../js/space.js" defer></script>
@@ -21,27 +21,27 @@
   <div>
     <div class="kick">어르신 · 어린이 · 함께</div>
     <h1>기울기 볼</h1>
-    <p class="lead"><b>어르신과 어린이</b>를 위해 만든 게임이에요. 규칙을 단순하게 만들어, 함께 맞춰 가며 <b>협동심을 기를</b> 수 있게 했어요. 판을 기울여 공 열 개를 구멍 열 개에 모두 넣으면 끝나요. <b>기본은 태블릿</b>이고, 없으면 PC에서 WASD와 화살표 키로도 할 수 있어요.</p>
-    <div class="tags"><em>협동</em><em>어르신 · 어린이</em><em>태블릿</em><em>PC 키보드</em></div>
+    <p class="lead"><b>어르신과 어린이</b>를 위해 만든 게임이에요. 규칙을 단순하게 만들어, 함께 맞춰 가며 <b>협동심을 기를</b> 수 있게 했어요. 판을 기울여 공 열 개를 구멍 열 개에 모두 넣으면 끝나요. <b>기본은 태블릿</b>이에요. 태블릿이나 폰을 손에 들고 기울이면 판도 같이 기울어요. 없으면 PC에서 WASD나 화살표 키로도 할 수 있어요.</p>
+    <div class="tags"><em>협동</em><em>어르신 · 어린이</em><em>태블릿 · 폰</em><em>PC 키보드</em></div>
     <div class="state"><i></i>개발 중</div>
     <div class="try-row"><span class="btn try pc-off" aria-disabled="true">게임 시식해보기 · 임시 휴업</span></div>
   </div>
   <div>
     <div class="ph" data-big="../assets/tilt/tilt.webp" data-cap="판을 기울여 공을 구멍으로"><img src="../assets/tilt/tilt.webp" alt="기운 판과 공"></div>
-    <p class="cap">게임 제목은 「기울기 협동 볼 게임」이에요.</p>
+    <p class="cap">게임 제목은 「기울기 볼 게임」이에요.</p>
   </div>
 </header>
 
 <nav class="toc">
-  <a href="#rule">규칙</a><a href="#modes">혼자 · 둘이</a><a href="#gallery">사진</a>
+  <a href="#rule">규칙</a><a href="#modes">혼자 · 둘이</a><a href="#rank">순위</a><a href="#gallery">사진</a>
 </nav>
 
 <section class="sec" id="rule">
   <div class="sec-h"><div class="kick">규칙</div><h2>기울여서 굴려 넣기</h2></div>
   <div class="grid g3">
-    <div class="card"><h3>판</h3><p>직사각형 판 위에 공이 굴러요. 화면에 남은 공, 넣은 공, 걸린 시간이 보여요.</p></div>
+    <div class="card"><h3>판</h3><p>초록 펠트를 깐 직사각형 판 위에 공이 굴러요. 화면에 남은 공, 넣은 공, 걸린 시간이 보여요.</p></div>
     <div class="card"><h3>구멍</h3><p>구멍 자리는 판마다 새로 정해져요. 서로 떨어져 있고, 처음부터 구멍 위에 놓인 공은 없어요.</p></div>
-    <div class="card"><h3>다시</h3><p><kbd>R</kbd>을 누르면 처음부터 다시 해요.</p></div>
+    <div class="card"><h3>다시</h3><p><kbd>R</kbd>이나 「다시하기」 단추를 누르면 처음부터 다시 해요.</p></div>
   </div>
 </section>
 
@@ -50,12 +50,20 @@
   <div class="grid g2">
     <div class="card sys">
       <div class="ph" data-big="../assets/tilt/start.webp" data-cap="혼자 하기"><img src="../assets/tilt/start_s.webp" alt="혼자 하기" loading="lazy"></div>
-      <div class="tx"><h3>혼자</h3><p>PC에서는 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>와 화살표 키 둘 다로 판 전체를 기울여요. 양손을 같이 써도 돼요.</p></div>
+      <div class="tx"><h3>혼자</h3><p>태블릿 · 폰은 손에 들고 기울이면 돼요. 처음 든 기울기를 바닥으로 맞추고, 「다시 맞추기」로 언제든 다시 맞춰요. PC에서는 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>와 화살표 키 중 편한 쪽을 쓰고, 양손을 같이 써도 돼요.</p></div>
     </div>
     <div class="card sys">
       <div class="ph" data-big="../assets/tilt/duo.webp" data-cap="둘이 하기"><img src="../assets/tilt/duo_s.webp" alt="둘이 하기" loading="lazy"></div>
-      <div class="tx"><h3>둘이</h3><p>PC에서는 한 사람은 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, 다른 사람은 화살표 키. 화면을 기준으로 같은 쪽을 누르면 힘이 모이고 반대쪽을 누르면 서로 지워져요.</p></div>
+      <div class="tx"><h3>둘이</h3><p>고르는 화면 없이 그대로 같이 하면 돼요. PC에서는 한 사람은 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, 다른 사람은 화살표 키. 화면을 기준으로 같은 쪽을 누르면 힘이 모이고 반대쪽을 누르면 서로 지워져요.</p></div>
     </div>
+  </div>
+</section>
+
+<section class="sec" id="rank">
+  <div class="sec-h"><div class="kick">순위</div><h2>이 기기 안의 빠른 기록</h2></div>
+  <div class="grid g2">
+    <div class="card"><h3>빠른 기록 10개</h3><p>공 열 개를 다 넣은 시간이 빠른 순서로 10개까지 남아요. 처음 화면과 끝 화면에서 볼 수 있어요.</p></div>
+    <div class="card"><h3>이름 적기</h3><p>순위에 들면 끝날 때 이름을 적어요. 기록은 게임을 한 그 기기에만 남아요.</p></div>
   </div>
 </section>
 
